@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ThemeProvider } from '../lib/theme';
 import Header from './Header';
-import Navigation from './Navigation';
 import MobileMenu from './MobileMenu';
 import ScrollToTop from './ScrollToTop';
 import AutoRefresh from './AutoRefresh';
@@ -20,7 +19,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           isMenuOpen={isMenuOpen}
           onMenuToggle={() => setIsMenuOpen((prev) => !prev)}
         />
-        <Navigation />
       </div>
       <MobileMenu
         isOpen={isMenuOpen}
@@ -29,7 +27,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       />
       {children}
       <ScrollToTop />
-      <AutoRefresh />
+      {pathname !== '/parejas' && <AutoRefresh />}
     </ThemeProvider>
   );
 }

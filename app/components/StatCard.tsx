@@ -1,21 +1,16 @@
-export default function StatCard({
-  label,
-  value,
-  hint,
-  accent = false,
-}: {
+export default function StatCard({ label, value, hint, accent = false }: {
   label: string;
   value: string | number;
   hint?: string;
   accent?: boolean;
 }) {
   return (
-    <div className="glass-card rounded-lg p-3 text-center glow-hover">
-      <div className={`text-lg md:text-xl font-black tabular-nums ${accent ? 'text-[#F5B800]' : 'text-emerald-400'}`}>
+    <div className="glass-card rounded-xl p-4">
+      <div className="text-xs text-text-muted font-semibold">{label}</div>
+      <div className={'text-2xl font-extrabold tabular-nums mt-1 ' + (accent ? 'text-amber-400' : 'text-text-primary')}>
         {value}
       </div>
-      <div className="text-[10px] text-text-muted uppercase tracking-wider mt-0.5">{label}</div>
-      {hint && <div className="text-[9px] text-text-muted/60 mt-0.5 truncate">{hint}</div>}
+      {hint && <div className="text-xs text-text-muted mt-1">{hint}</div>}
     </div>
   );
 }

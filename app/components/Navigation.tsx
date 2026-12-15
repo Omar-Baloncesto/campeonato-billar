@@ -2,42 +2,31 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { NAV_ITEMS } from '../lib/constants';
+import { LayoutDashboard, CalendarDays, UserRound, UsersRound, Network, ListChecks, Trophy, Settings, Group } from 'lucide-react';
+
+export const NAV_ITEMS = [
+  { label: 'Inicio', href: '/', icon: LayoutDashboard },
+  { label: 'Parejas', href: '/parejas', icon: UsersRound },
+  { label: 'Jugadores', href: '/jugadores', icon: UserRound },
+  { label: 'Calendario', href: '/calendario', icon: CalendarDays },
+  { label: 'Grupos', href: '/grupos', icon: Group },
+  { label: 'Resultados', href: '/resultados', icon: ListChecks },
+  { label: 'Eliminación', href: '/eliminacion', icon: Network },
+  { label: 'Ranking', href: '/ranking', icon: Trophy },
+  { label: 'Configuración', href: '/configuracion', icon: Settings },
+];
 
 export default function Navigation() {
   const pathname = usePathname();
-
   return (
-    <nav
-      aria-label="Navegación principal"
-      className="hidden md:flex bg-bg-header/95 backdrop-blur-md border-b border-border-light overflow-x-auto"
-    >
-      <div className="flex gap-0 px-3 md:px-5 min-w-max">
-        {NAV_ITEMS.map((item) => {
-          const isActive = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`
-                relative px-4 py-3 text-[13px] whitespace-nowrap
-                flex items-center gap-2 transition-all duration-200
-                ${isActive
-                  ? 'text-emerald-400 font-bold'
-                  : 'text-text-muted/80 hover:text-text-primary hover:bg-text-muted/[0.08]'
-                }
-              `}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <span className="text-xs opacity-70">{item.icon}</span>
-              {item.label}
-              {isActive && (
-                <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-emerald-400 rounded-full" />
-              )}
-            </Link>
-          );
-        })}
-      </div>
+    <nav aria-label="Navegación principal" className="club-nav">
+      {NAV_ITEMS.map(({ label, href, icon: Icon }) => (
+        <Link key={href} href={href} title={label} aria-label={label}
+          aria-current={pathname === href ? 'page' : undefined}>
+          {(href === '/parejas' || href === '/configuracion') && <Icon size={17} />}
+          {href !== '/configuracion' && label}
+        </Link>
+      ))}
     </nav>
   );
 }

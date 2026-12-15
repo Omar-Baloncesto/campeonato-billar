@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource/barlow-condensed/latin-800.css";
 import "./globals.css";
+import "./club.css";
 import AppShell from "./components/AppShell";
 
 export const metadata: Metadata = {
   title: "Billar 3 Bandas - Club Tennis Cúcuta",
-  description: "Campeonato de Billar a Tres Bandas - Club Tennis Cúcuta. Grupos, resultados, eliminación y ranking.",
+  description: "Campeonato de Billar a Tres Bandas - Club Tennis Cúcuta. Torneo individual y por parejas. Calendario, resultados y clasificación.",
 };
 
 export default function RootLayout({
@@ -34,7 +37,7 @@ export default function RootLayout({
         </AppShell>
         <footer className="py-6 text-center border-t border-emerald-500/10">
           <nav className="flex justify-center gap-3 mb-3" aria-label="Enlaces rápidos">
-            <Link href="/grupos" className="text-xs text-text-muted hover:text-emerald-400 transition">Grupos</Link>
+            <Link href="/parejas" className="text-xs text-text-muted hover:text-emerald-400 transition">Parejas</Link>
             <span className="text-text-muted/70 text-xs">·</span>
             <Link href="/resultados" className="text-xs text-text-muted hover:text-emerald-400 transition">Resultados</Link>
             <span className="text-text-muted/70 text-xs">·</span>

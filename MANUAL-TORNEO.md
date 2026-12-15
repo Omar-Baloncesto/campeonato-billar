@@ -18,7 +18,7 @@ quién puede hacer qué. Está escrito para leerlo el día del torneo, con prisa
 | **Repositorio** | El código de la web. | github.com/Omar-Baloncesto/campeonato-billar |
 | **Vercel** | Quien publica la web. | vercel.com → proyecto `campeonato-billar` |
 
-**La web NO guarda datos.** Cada vez que alguien entra, se descarga el Sheet y
+**En el campeonato individual, la web solo lee datos.** Cada vez que alguien entra, se descarga el Sheet y
 lo muestra. Por eso cualquier cambio en el Sheet se ve en la web sin tocar nada.
 
 Dirección pública: **campeonato-billar.vercel.app**
@@ -229,3 +229,30 @@ Y luego correr los pasos del 1 al 8 en orden.
 | `NOTAS-CAMBIOS-SHEET.md` | Historial de todo lo que se arregló y por qué |
 
 El detalle técnico de cada arreglo está en `NOTAS-CAMBIOS-SHEET.md`.
+
+## Juego en parejas
+
+Abre **Parejas** desde el menú o pulsa **Jugar en parejas** en la portada.
+Este modo usa los nombres de los inscritos activos como sugerencias. También
+admite invitados. Los resultados de parejas se guardan en el navegador del
+anotador y no se escriben en la hoja del campeonato individual.
+
+1. Escribe dos nombres por pareja o pulsa **Completar al azar** para rellenar
+   los espacios vacíos. Nadie puede jugar en dos equipos.
+2. Ajusta la meta común de carambolas. Dos parejas juegan un partido único.
+   Con tres a 32 parejas se genera un todos contra todos a una vuelta.
+3. Usa + y − o escribe las carambolas de cada equipo. Puedes anotar las
+   entradas para obtener el promedio. Pulsa **Finalizar partido** para que
+   cuente en la clasificación. Si necesitas rectificar, elige el partido,
+   pulsa **Corregir resultado** y vuelve a finalizarlo.
+4. Cada victoria suma dos puntos y cada empate suma uno por pareja. Desempatan
+   la diferencia de carambolas y después las carambolas a favor. Si persiste
+   el empate, las parejas comparten puesto.
+5. **Compartir tabla** copia un enlace de consulta con los nombres y los
+   marcadores actuales. Cada enlace contiene una copia fija. Vuelve a
+   compartir para que los demás reciban los cambios.
+
+Solo se conserva un torneo activo por navegador y dirección web. Antes de
+sustituirlo con **Nuevo torneo**, guarda el enlace de la tabla si quieres
+seguir consultando los resultados. Borrar los datos del sitio elimina el
+torneo local.

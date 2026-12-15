@@ -1,0 +1,159 @@
+/* Identidad visual y componentes compartidos */
+:root {
+  --color-bg-primary:#0b1214;
+  --color-bg-secondary:#122023;
+  --color-bg-header:#0e181b;
+  --color-bg-card:#121e21;
+  --color-bg-darkest:#080e10;
+  --color-text-muted:#a4b5ba;
+  --color-text-primary:#f2f5f4;
+  --color-border-light:#293639;
+  --color-border-subtle:#223034;
+  --color-emerald:#51e0b0;
+  --color-emerald-400:#52e2b3;
+  --accent:#58e3b3;
+  --gold:#ffcb5c;
+  --display:'Barlow Condensed',Impact,sans-serif;
+  --font-sans:'Plus Jakarta Sans Variable',system-ui,sans-serif;
+  color-scheme:dark;
+}
+:root[data-theme="light"] {
+  --accent:#007453;
+  --gold:#995100;
+  --color-emerald:#007453;
+  --color-bg-primary:#f1f5f4 !important;
+  --color-border-light:#dbe5e3 !important;
+}
+body::before {display:none}
+button:not(:disabled){cursor:pointer}
+button:disabled {cursor:not-allowed; opacity:.5}
+.glass-card,.panel,.summary,[data-theme="light"] .glass-card {
+  background:var(--color-bg-card);
+  border:1px solid var(--color-border-light);
+  box-shadow:none;
+  backdrop-filter:none;
+}
+.gradient-text,[data-theme="light"] .gradient-text {
+  background:none;
+  -webkit-text-fill-color:currentColor;
+  color:var(--color-text-primary);
+  letter-spacing:.01em;
+  font:800 clamp(30px,3vw,40px)/1.1 var(--display);
+}
+main .max-w-5xl,main .max-w-4xl {max-width:1136px}
+main table {font-variant-numeric:tabular-nums}
+main thead {background:var(--color-bg-secondary)}
+main [role="tab"] {min-height:36px;font-weight:700}
+main input,main select {font-size: max(16px,1em)}
+.club-wrap {width:min(1136px,92%);margin-inline:auto}
+.club-head {background:var(--color-bg-header);border-bottom:1px solid var(--color-border-light)}
+.club-head>.club-wrap,.brand,.club-nav,.club-nav a,.mobile-pair,.club-btn,.actions,.hero-sub,.kicker,.section-title,.section-title h2,.section-title a,.summary a,.podium-row {
+  display:flex;align-items:center
+}
+.club-head>.club-wrap {height:76px;gap:14px}
+.brand {gap:10px;margin-right:auto;flex-shrink:0;font:800 24px/1 var(--display);text-transform:uppercase}
+.brand span {display:block;background:center/contain no-repeat url(/icon.svg);width:40px;height:40px}
+.brand small {display:block;font:700 9px/1 var(--font-sans);letter-spacing:.145em;color:var(--color-text-muted);margin-top:5px}
+.club-nav {gap:clamp(12px,1.72vw,28px);height:100%}
+.club-nav a,.mobile-pair {height:100%;font-size:13px;font-weight:650;gap:6px;color:var(--color-text-muted);position:relative}
+.club-nav a:hover,.club-nav a[aria-current],.mobile-pair,.section-title a {color:var(--accent)}
+.club-nav a[aria-current]::after {content:"";height:3px;position:absolute;bottom:0;left:0;right:0;background:var(--accent)}
+.club-nav a:last-child {padding-left:16px;border-left:1px solid var(--color-border-light);height:28px}
+.club-nav a:last-child::after {display:none}
+.mobile-menu,.mobile-pair {display:none}
+.dashboard,.pairs {display:grid;gap:22px;padding:28px 0 44px}
+.club-hero {
+  background:linear-gradient(90deg,#031211e6,transparent 60%),url(/tres-bandas.webp) right center/auto 106% no-repeat,#021513;
+  border-radius:20px;
+  border:1px solid #ffffff1c;
+  color:#fff;
+  padding:36px 4%;
+}
+.kicker {gap:8px;letter-spacing:.145em;text-transform:uppercase;font-size:10px;font-weight:800}
+.club-hero .kicker {color:#8ff4d1}
+.status-dot {width:7px;height:7px;border-radius:50%;background:#66e1b6}
+.club-hero h1 {font:800 clamp(44px,5.25vw,72px)/.96 var(--display);letter-spacing:-.015em;text-transform:uppercase;margin:14px 0 16px}
+.club-hero h1 span {color:#ffca56}
+.hero-sub {gap:8px;color:#e3ecea;font-size:13px;font-weight:550}
+.actions {flex-wrap:wrap;gap:10px}
+.club-hero .actions {margin-top:26px}
+.club-btn {justify-content:center;gap:8px;border-radius:10px;padding:0 18px;min-height:44px;font-weight:750;font-size:13px;border:1px solid var(--color-border-light);background:var(--color-bg-secondary)}
+.club-btn.primary {color:#091b19;background:#62e6b8;border-color:transparent}
+.club-btn.ghost {background:#081c1a80;border-color:#ffffff50;color:#fff}
+.club-btn:hover:not(:disabled) {border-color:var(--accent);transform:translateY(-1px)}
+.club-btn.primary:hover:not(:disabled) {background:#84f5ce}
+.summary {display:grid;grid-template-columns:repeat(4,1fr);padding:22px 0;border-radius:16px}
+.summary a {padding:0 clamp(14px,2vw,32px);gap:16px;color:var(--color-text-muted);font-size:12px;font-weight:600}
+.summary a+a {border-left:1px solid var(--color-border-light)}
+.summary a>svg:first-child,.section-title h2 svg,.summary a:hover strong {color:var(--accent)}
+.summary a>svg:last-child {margin-left:auto;opacity:.6}
+.summary strong {display:block;font-size:29px;line-height:1.25;font-weight:800;letter-spacing:-.035em;color:var(--color-text-primary);margin-bottom:3px}
+.summary small {font-size:16px;color:var(--color-text-muted)}
+.two-col {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.panel {border-radius:16px;padding:24px;min-width:0}
+.section-title {gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.section-title h2 {gap:10px;font-weight:800;letter-spacing:-.03em;font-size:19px}
+.section-title a {font-size:12px;font-weight:700;gap:6px}
+.section-title a:hover {text-decoration:underline}
+.final h2 svg,.winner strong,.winner .kicker,.podium-row:first-of-type b {color:var(--gold)}
+.final-date,.final-score small,.podium-row small,.note,.club-row {font-size:12px;color:var(--color-text-muted);font-weight:550}
+.final-date:first-letter {text-transform:uppercase}
+.final-score>div {display:flex;align-items:center;justify-content:space-between;padding:13px 0 0;gap:10px}
+.final-score>div:first-child {border-bottom:1px solid var(--color-border-light);padding-bottom:13px}
+.final-score h3 {font-size:18px;font-weight:800;letter-spacing:-.015em;margin-top:4px}
+.final-score strong {font:800 54px/1 var(--display)}
+.final-score>div:not(.winner) .kicker {color:var(--color-text-muted)}
+.podium-row {gap:14px;padding:12px 0;font-size:13px}
+.podium-row+.podium-row {border-top:1px solid var(--color-border-light)}
+.podium-row b {display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--color-border-light);flex-shrink:0}
+.podium-row:nth-child(2) b {background:#ffce63;color:#462700}
+.podium-row:nth-child(3) b {background:#d2dce1;color:#2c3741}
+.podium-row:nth-child(4) b {background:#d89c73;color:#3b210e}
+.podium-row small {margin-left:auto}
+.club-row {display:grid;grid-template-columns:1fr 1fr 30px;gap:12px;align-items:center;padding-block:7px}
+.club-row>div,.club-row>div>div {background:var(--color-border-light);border-radius:8px;height:6px}
+.club-row>div>div {background:var(--accent)}
+.club-row b {text-align:right;color:var(--color-text-primary)}
+@media(max-width:1080px){
+  .club-nav {display:none}
+  .mobile-pair,.mobile-menu {display:flex}
+  .club-hero {background-size:100% 100%,auto 97%;background-position:center,right center}
+}
+@media(max-width:850px){
+  .two-col {grid-template-columns:1fr}
+  .summary a>svg:last-child {display:none}
+  .summary a {gap:10px}
+  .club-hero {background:linear-gradient(90deg,#021513 22%,transparent 78%),url(/tres-bandas.webp) center right/100% auto no-repeat,#021513}
+}
+@media(max-width:680px){
+  .club-head>.club-wrap {gap:12px;height:64px}
+  .brand {font-size:20px;gap:7px}
+  .brand small {font-size:7.5px}
+  .brand span {width:31px;height:31px}
+  .dashboard,.pairs {gap:16px;padding-top:16px}
+  .club-hero {
+    padding:24px 18px;
+    background:linear-gradient(0deg,#031612 7%,#031612d9 35%,transparent 72%),linear-gradient(90deg,#021513aa,transparent 75%),url(/tres-bandas.webp) top right/auto 53% no-repeat,#031612;
+  }
+  .club-hero .kicker {background:#031612cf;width:fit-content;border-radius:6px;padding:5px 8px;font-size:9px}
+  .club-hero h1 {font-size:clamp(34px,9vw,48px);margin:70px 0 12px}
+  .hero-sub {gap:5px;font-size:11px}
+  .club-hero .actions {margin-top:18px;gap:7px}
+  .club-hero .club-btn {font-size:12px;padding-inline:10px;flex:auto}
+  .summary {grid-template-columns:1fr 1fr;gap:20px 0;padding:16px 0}
+  .summary a:nth-child(3) {border:none}
+  .summary strong {font-size:24px}
+  .summary a {font-size:11px}
+  .panel {padding:18px 16px}
+  .two-col {gap:16px}
+  .section-title h2 {font-size:17px}
+  .podium-row {font-size:12px;gap:9px}
+  .podium-row small {font-size:11px}
+  .final-score h3 {font-size:16px}
+}
+@media(max-width:380px){
+  .mobile-pair svg,.club-hero .ghost svg {display:none}
+  .club-head>.club-wrap {gap:8px}
+  .hero-sub {font-size:10px}
+  .summary a {padding-inline:10px}
+}
