@@ -104,7 +104,7 @@ export default function CalendarioClient({
       <div className="animate-fade-in px-4 py-6 md:px-8">
         <div className="max-w-5xl mx-auto">
           <h2 className="text-xl md:text-2xl font-black tracking-wider uppercase gradient-text mb-6">Calendario</h2>
-          <EmptyState message="Todavía no hay partidos. Corre el paso 3 del menú «Torneo Billar» en el Google Sheets para generar el fixture." />
+          <EmptyState message="El calendario aparecerá cuando se programen los partidos." />
         </div>
       </div>
     );
@@ -146,17 +146,14 @@ export default function CalendarioClient({
 
         {conFecha === 0 && (
           <Aviso>
-            Todavía no hay fechas puestas. Se digitan en el Google Sheets: las de la fase de grupos
-            en <b>FIXTURE_GRUPOS</b> columnas <b>G</b> y <b>H</b>, y las del cuadro en{' '}
-            <b>Eliminación Simple</b> columnas <b>N</b> y <b>O</b>.
+            Todavía no hay fechas asignadas. El organizador puede añadirlas en
+            <b> Programación de grupos</b> y <b>Eliminación</b>.
           </Aviso>
         )}
 
         {hayCuadro && deCuadro.every(p => !p.isoDate) && conFecha > 0 && (
           <Aviso>
-            Al cuadro de eliminación le faltan las fechas. Se ponen en la hoja{' '}
-            <b>Eliminación Simple</b>, columnas <b>N (Fecha)</b> y <b>O (Hora)</b>. Mientras tanto
-            sus partidos salen abajo, en «Sin fecha asignada».
+            Los partidos de eliminación están en «Sin fecha asignada» hasta que se confirme su horario.
           </Aviso>
         )}
 
@@ -236,7 +233,7 @@ export default function CalendarioClient({
         {/* ---------------- RESULTADOS ---------------- */}
         {vista === 'resultados' && (
           resultados.length === 0 ? (
-            <EmptyState message="Todavía no se ha jugado ningún partido. En cuanto se anoten carambolas y entradas en la hoja RESULTADOS del Google Sheets, aparecen aquí." />
+            <EmptyState message="Aquí aparecerán los partidos cuando se registren sus carambolas y entradas." />
           ) : (
             <>
               <p className="text-[11px] text-text-muted/70 mb-4">

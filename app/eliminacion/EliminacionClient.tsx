@@ -263,7 +263,7 @@ export default function EliminacionClient({
           <h2 className="text-xl md:text-2xl font-black tracking-wider uppercase gradient-text mb-6">
             Eliminación Directa
           </h2>
-          <EmptyState message="El cuadro de eliminación todavía no está creado. Corre el paso 7 del menú «Torneo Billar» en el Google Sheets." />
+          <EmptyState message="El cuadro de eliminación todavía no está disponible." />
         </div>
       </div>
     );

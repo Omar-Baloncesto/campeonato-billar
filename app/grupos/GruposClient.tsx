@@ -101,7 +101,7 @@ export default function GruposClient({
       <div className="animate-fade-in px-4 py-6 md:px-8">
         <div className="max-w-7xl mx-auto">
           <h2 className="text-xl md:text-2xl font-black tracking-wider uppercase gradient-text mb-6">Grupos</h2>
-          <EmptyState message="La hoja GRUPOS todavía no tiene datos. Corre el paso 6 del menú «Torneo Billar» en el Google Sheets." />
+          <EmptyState message="Todavía no se han publicado las posiciones de los grupos." />
         </div>
       </div>
     );
@@ -157,9 +157,8 @@ export default function GruposClient({
 
                 {/* La leyenda, una sola vez para toda la página */}
                 <p className="mt-4 px-1 text-[11px] text-text-muted/70 leading-relaxed">
-                  Las tablas son las mismas de la hoja GRUPOS del Google Sheets, columna por
-                  columna. <span className="font-mono">{EMPTY}</span> es un partido que todavía no se
-                  ha jugado; un <span className="font-mono">0</span> es un cero de verdad.{' '}
+                  <span className="font-mono">{EMPTY}</span> indica un partido pendiente y{' '}
+                  <span className="font-mono">0</span> indica un cero registrado.{' '}
                   {groups[0]?.differentialIsPercent ? (
                     <>
                       <span className="font-semibold text-text-muted">DIF %</span> compara el

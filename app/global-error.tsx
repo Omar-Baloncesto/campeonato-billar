@@ -17,7 +17,7 @@ export default function GlobalError({
             Algo falló al cargar la página
           </h2>
           <p style={{ fontSize: 13, opacity: 0.7, lineHeight: 1.6, marginBottom: 20 }}>
-            Vuelve a intentarlo. Los datos del torneo están guardados en el Google Sheets.
+            Vuelve a cargar la página para consultar el torneo.
           </p>
           <button
             onClick={reset}

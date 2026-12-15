@@ -53,10 +53,9 @@ export default function RankingClient({
           Ranking
         </h2>
         <p className="text-sm text-text-muted mb-6">
-          Las dos tablas se actualizan solas: en el Google Sheets cada celda es una fórmula, así
-          que cambian en cuanto se anota una carambola. El{' '}
-          <strong className="text-text-primary font-semibold">Ranking de Grupos</strong> sale de
-          RESULTADOS y el{' '}
+          Las dos tablas se actualizan al guardar los marcadores. El{' '}
+          <strong className="text-text-primary font-semibold">Ranking de Grupos</strong> depende de
+          los resultados de cada grupo y el{' '}
           <strong className="text-text-primary font-semibold">Ranking Final</strong> del cuadro de
           eliminación. Son dos torneos distintos: el puesto en los grupos no cuenta en el final.
         </p>

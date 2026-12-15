@@ -1,11 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { CITIES } from '../lib/constants';
 import type { TournamentConfig, Player, GroupData } from '../data/types';
 
 /* ==================================================================
- *  Configuración del torneo: lo que hay hoy en el Google Sheets.
- *  Es una vista de solo lectura; para cambiar algo se edita el Sheet.
+ *  Vista pública de la configuración del torneo.
  * ================================================================== */
 
 function Field({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
@@ -65,8 +65,8 @@ export default function ConfigClient({
           Configuración
         </h2>
         <p className="text-sm text-text-muted mb-6">
-          Lo que está puesto ahora mismo en el Google Sheets. Para cambiar algo se edita allí y
-          esta página se actualiza sola.
+          El organizador puede actualizar las reglas desde{' '}
+          <Link href="/gestion" className="underline">Administrar campeonato</Link>.
         </p>
 
         <Section title="Torneo">
@@ -96,7 +96,7 @@ export default function ConfigClient({
           </div>
         </Section>
 
-        <Section title="Estado de las hojas" subtitle="Cuántos datos ha generado hasta ahora el Apps Script.">
+        <Section title="Partidos y rondas" subtitle="Programación actual del torneo.">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Field label="Partidos de grupo" value={resultsCount} />
             <Field label="Partidos de cuadro" value={eliminationCount} />

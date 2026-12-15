@@ -35,8 +35,7 @@ export default function Error({
           No se pudieron cargar los datos
         </h2>
         <p className="text-sm text-text-muted leading-relaxed mb-6">
-          Puede que Google Sheets esté tardando o que la hoja del torneo no esté disponible
-          en este momento. Los datos no se han perdido: están en el Sheet.
+          No pudimos consultar el torneo. Comprueba tu conexión y vuelve a intentarlo.
         </p>
 
         <div className="flex gap-2 justify-center flex-wrap">
