@@ -1,3 +1,4 @@
+import { connected, rowsFor } from './torneo-db';
 /* ==================================================================
  *  Lectura del Google Sheet del torneo (lado servidor).
  *
@@ -275,6 +276,7 @@ function esLaHoja(sheetName: string, rows: string[][]): boolean {
  * que dice «todavía no hay datos» que una que enseña datos de otro sitio.
  */
 export async function fetchSheet(sheetName: string, range?: string): Promise<string[][]> {
+  if (connected) return rowsFor(sheetName, range);
   const intentos: string[] = [];
 
   async function intentar(urls: string[]): Promise<string[][] | null> {

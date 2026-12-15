@@ -36,6 +36,7 @@ export default function RootLayout({
           </main>
         </AppShell>
         <footer className="py-6 text-center border-t border-emerald-500/10">
+          {process.env.TORNEO_SUPABASE_URL && <a href="/gestion" className="inline-block text-sm font-semibold mb-3 underline">Administrar campeonato</a>}
           <nav className="flex justify-center gap-3 mb-3" aria-label="Enlaces rápidos">
             <Link href="/parejas" className="text-xs text-text-muted hover:text-emerald-400 transition">Parejas</Link>
             <span className="text-text-muted/70 text-xs">·</span>

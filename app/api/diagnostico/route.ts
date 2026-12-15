@@ -1,3 +1,4 @@
+import { connected } from '../../lib/torneo-db';
 import { NextResponse } from 'next/server';
 import { SPREADSHEET_ID, SHEET_GIDS, extraerGids } from '../../lib/sheets';
 import { parseCSV, normalizeKey } from '../../lib/csv';
@@ -91,6 +92,7 @@ async function gidsReales(): Promise<Record<string, string> | { error: string; p
 }
 
 export async function GET(request: Request) {
+  if (connected) return NextResponse.json({ fuente: 'Supabase' });
   const pedida = new URL(request.url).searchParams.get('hoja');
   const hojas = pedida ? [pedida] : SHEETS;
 

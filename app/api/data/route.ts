@@ -43,6 +43,6 @@ export async function GET(request: Request) {
     return NextResponse.json(await handler());
   } catch (error) {
     console.error('[api/data]', error);
-    return NextResponse.json({ error: 'No se pudo leer el Google Sheet' }, { status: 500 });
+    return NextResponse.json({ error: 'No se pudieron consultar los datos del campeonato.' }, { status: 500 });
   }
 }
