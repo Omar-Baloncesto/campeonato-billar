@@ -1,12 +1,15 @@
 import type {Book} from './gestion-model';
 
-export type Entry={name:string;partner:string;category:string;goal:number;city:string;color:string;players:string};
+export const pairLevels=['Primera + Primera','Primera + Segunda','Segunda + Segunda'] as const;
+export type PairLevel=typeof pairLevels[number];
+export type Level='Primera'|'Segunda'|'Parejas'|PairLevel;
+export type Entry={name:string;partner:string;category:string;partnerCategory?:string;goal:number;city:string;color:string;players:string};
 export const categories={primera:'Individual Primera',segunda:'Individual Segunda',parejas:'Parejas'};
 export type Category=keyof typeof categories;
 export type DraftData={setup:Setup;step:number;list:string;pick:string;auto:boolean};
 export type DraftState={revision:string;data:DraftData|null;filled:Category[]};
 export type Hours={start:string;time:string;duration:number;end?:string;weekdays?:number[];until?:string;include?:string[];exclude?:string[]};
-export type Setup=Hours&{goals?:Partial<Record<'Primera'|'Segunda'|'Parejas',number>>;overrides?:Record<string,{date:string;time:string}>;title:string;mode:string;days:number;size:number;
+export type Setup=Hours&{goals?:Partial<Record<Level,number>>;reserveCategory?:string;overrides?:Record<string,{date:string;time:string}>;title:string;mode:string;days:number;size:number;
   limit:number;seconds:number;legs:number;teams:Entry[];groupCount?:number;assignment?:number[];reserve?:string};
 export type Result={runs?:string[];stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
 export type Archive={revision:number;category:Category;trash:boolean;id:string;title:string;date:string;mode:string};
@@ -34,6 +37,14 @@ export function validate(s:Setup){
   integer(s.days,1,30,'El intervalo en días');
   if(!dateText(s.start)||!validHour(s.time))throw Error('Revisa la fecha y la hora de inicio.');
   unique(s.teams.map(t=>t.name));
+  if(s.mode==='Parejas'){
+    if(s.reserveCategory!==undefined&&!['Primera','Segunda'].includes(s.reserveCategory))throw Error('Revisa la categoría del suplente.');
+    for(const t of s.teams){
+      if(!['Primera','Segunda'].includes(t.category)||!['Primera','Segunda'].includes(t.partnerCategory??'Primera'))
+        throw Error('Elige Primera o Segunda para cada integrante.');
+    }
+    for(const level of pairLevels)if(s.goals?.[level]!==undefined)integer(s.goals[level]!,1,999,'La meta de '+level);
+  }
   for(const e of s.teams)if(typeof e.players!=='string'||e.players.length>2500||e.city.length>80)throw Error('Revisa la inscripción.');
 }
 export const validHour=(v:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);

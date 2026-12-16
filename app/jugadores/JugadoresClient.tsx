@@ -72,7 +72,9 @@ export default function JugadoresClient({ players,pairs,reserve }: { players: Pl
               label={c}
               value={players.filter(p => p.category === c).length}
               hint={(() => {
-                const t = players.find(p => p.category === c)?.target;
+                const goals = new Set(players.filter(p => p.category === c).map(p => p.target));
+                if (goals.size > 1) return 'Metas individuales';
+                const t = [...goals][0];
                 return t ? `objetivo ${t} carambolas` : undefined;
               })()}
             />

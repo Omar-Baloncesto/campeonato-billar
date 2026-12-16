@@ -1,5 +1,6 @@
+import {defaultGoal,levelFor} from './metas';
 import type {Book} from './gestion-model';
-import {type Setup,type Result,type Match,unique,validate,integer,nameOf,slot,roundRobin,validateResult,dateText,blanks,manual,time24,toISO,validHour} from './competencia';
+import {pairLevels,type Setup,type Result,type Match,unique,validate,integer,nameOf,slot,roundRobin,validateResult,dateText,blanks,manual,time24,toISO,validHour} from './competencia';
 import {timetable} from './horarios';
 import {groups,apply} from './recalcular';
 import {roundNameFor} from './rounds';
@@ -34,16 +35,20 @@ export function start(b:Book,s:Setup,id:string){
   const groupHeaders=headers(slots);
   const weekday=new Intl.DateTimeFormat('es-CO',{weekday:'long',timeZone:'UTC'});
   const base=b['Base de Datos'];
-  b.__torneo=[[id,s.title,s.mode,s.start,reserve,...(planned?[s.end!,s.until!,s.weekdays!.join(','),s.time,String(s.duration),(s.include||[]).join(','),(s.exclude||[]).join(',')]:[])],...s.teams.map(e=>[e.name,e.partner])];
+  b.__torneo=[[id,s.title,s.mode,s.start,reserve,...(planned?[s.end!,s.until!,s.weekdays!.join(','),s.time,String(s.duration),(s.include||[]).join(','),(s.exclude||[]).join(',')]:[])],...s.teams.map(e=>pairs?[e.name,e.partner,e.category,e.partnerCategory??'Primera']:[e.name,e.partner])];
   b.CONFIGURACION=[['CONFIGURACION DEL TORNEO'],[],['Numero total de jugadores',String(n)],['Jugadores por grupo',String(s.size)],
     ['Categoria',category],['Carambolas primera categoría',String(first)],['Carambolas segunda categoría',String(second)],
     ['Limite de entradas',String(s.limit)],['Tiempo por entrada (segundos)',String(s.seconds)],
     ['Carambolas - Semifinal',String(finalGoal)],['Carambolas - Final',String(finalGoal)]];
+  if(pairs)for(const level of pairLevels){
+    b.CONFIGURACION.push(['Meta '+level,String(defaultGoal(s,level))]);
+  }
+  if(pairs&&reserve)b.CONFIGURACION.push(['Categoría del suplente',s.reserveCategory??'Primera']);
   b['Base de Datos']=[[s.title],base[1]];
   b.JUGADORES=[b.JUGADORES[0]];
   b.GRUPOS=[];
   for(const [i,t] of s.teams.entries()){
-    const cat=pairs?'Parejas':t.category;
+    const cat=levelFor(s,t);
     b['Base de Datos'].push([String(i+1),names[i],cat,t.city,String(t.goal)]);
     b.JUGADORES.push([String(i+1),names[i],String(assignment[i]),cat,'SI',t.city]);
   }

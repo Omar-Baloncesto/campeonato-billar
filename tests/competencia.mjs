@@ -522,3 +522,64 @@ test('Eliminación · distingue pases reales, plazas pendientes, bajas y vacante
   assert.equal(locked.eliminated.length,0);
   assert.equal(locked.byes.length,0);
 });
+
+const {pairLevels}=require('../app/lib/competencia.ts');
+const {pairLevel,updatePair,members,pairDefault,setPairGoal}=require('../app/lib/metas.ts');
+function pairSetup(){
+  let s=setup(4,1,'Parejas');
+  s.teams[1].partnerCategory='Segunda';
+  s.teams[2].category='Segunda';
+  s.teams[3].category=s.teams[3].partnerCategory='Segunda';
+  for(const [i,level] of pairLevels.entries())s=setDraftGoal(s,level,[30,25,18][i]);
+  return s;
+}
+test('Metas de parejas · dos de Primera, mixtas en cualquier orden y dos de Segunda',()=>{
+  const s=pairSetup(),b=blank();
+  assert.deepEqual(s.teams.map(t=>t.goal),[30,25,25,18]);
+  assert.equal(pairLevel('Segunda','Primera'),pairLevel('Primera','Segunda'));
+  assert.equal(updatePair(s,s.teams[1],{category:'Segunda'}).goal,18);
+  s.teams[2].goal=23;
+  start(b,s,'mixtas');normalizeRows(b);
+  assert.deepEqual(b.JUGADORES.slice(1).map(r=>r[3]),[pairLevels[0],pairLevels[1],pairLevels[1],pairLevels[2]]);
+  assert.deepEqual(members(b,b['Base de Datos'][4]),['Segunda','Primera']);
+  assert.deepEqual(pairLevels.map(t=>pairDefault(b,t)),[30,25,18]);
+  const names=b.JUGADORES.slice(1).map(r=>r[1]);
+  for(const m of matches(b).filter(m=>m.stage==='Grupos')){
+    assert.deepEqual(m.goals,[m.home,m.away].map(name=>String(s.teams[names.indexOf(name)].goal)));
+  }
+  const game=matches(b).find(m=>[m.home,m.away].includes(names[0])&&[m.home,m.away].includes(names[3]));
+  const data=[['18','30'],['15','30']];
+  record(b,game,game.home===names[0]?data:data.reverse());
+  assert.equal(b.RESULTADOS[game.index][10],names[3]);
+  const old=b.RESULTADOS[game.index].slice();
+  assert.equal(setCategoryGoal(b,pairLevels[1],24),2);
+  setPairGoal(b,names[0],'Segunda','Primera',21);
+  assert.deepEqual(b['Base de Datos'].slice(2).map(r=>+r[4]),[21,24,24,18]);
+  assert.deepEqual(b.RESULTADOS[game.index],old);
+  for(const m of matches(b).filter(m=>m.stage==='Grupos'&&!m.done))score(b,m);
+  assert.deepEqual(b.RESULTADOS[game.index],old);
+  const round=matches(b).filter(m=>m.stage==='Eliminación'&&!m.blocked);
+  const target=round[0];
+  setPairGoal(b,target.home,'Segunda','Segunda',16);
+  assert.equal(b['Eliminación Simple'][target.index][11],'16');
+  score(b,target);
+  const saved=b['Eliminación Simple'][target.index].slice();
+  setPairGoal(b,target.home,'Primera','Primera',31);
+  score(b,round[1]);
+  assert.deepEqual(b['Eliminación Simple'][target.index],saved);
+});
+test('Parejas · conserva metas de borradores antiguos y rechaza categorías o metas inválidas',()=>{
+  const s=setup(4,1,'Parejas'),b=blank();
+  s.goals={Parejas:27};s.teams[0].goal=23;
+  start(b,s,'anterior');
+  assert.equal(b['Base de Datos'][2][4],'23');
+  assert.ok(pairLevels.every(t=>defaultGoal(s,t)===27));
+  const old=structuredClone(b),name=b.JUGADORES[1][1];
+  assert.throws(()=>setPairGoal(b,name,'Primera','Tercera',22));
+  assert.throws(()=>setPairGoal(b,name,'Primera','Segunda',0));
+  assert.throws(()=>setPairGoal(b,'Inexistente','Primera','Segunda',22));
+  assert.throws(()=>setCategoryGoal(b,'Primera',21));
+  s.teams[0].partnerCategory='Otra';
+  assert.throws(()=>start(b,s,'nueva'));
+  assert.deepEqual(b,old);
+});

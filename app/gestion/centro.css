@@ -72,3 +72,10 @@
 .goal-line>div{align-self:center}
 .goal-line>div>div{color:var(--m-muted);font-size:13px}
 @media(max-width:560px){.goal-line{grid-template-columns:1fr auto;gap:8px}.goal-line>div{grid-column:1/-1}}
+
+.org-entry.org-pair{display:grid;grid-template-columns:auto minmax(120px,2fr) minmax(110px,1fr) minmax(120px,2fr) minmax(110px,1fr) 118px minmax(90px,1fr) auto}
+@media(max-width:1000px){
+  .org-entry.org-pair{grid-template-columns:minmax(0,1fr) minmax(110px,35%);gap:10px}
+  .org-pair>b{grid-column:1/-1}
+  .org-pair>button{justify-self:start}
+}

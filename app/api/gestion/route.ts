@@ -5,7 +5,7 @@ import {connected,readState,sport,selectedCategory,rpc} from '../../lib/torneo-d
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync} from '../../lib/formato';
 import {categories} from '../../lib/competencia';
-import {setCategoryGoal} from '../../lib/metas';
+import {setCategoryGoal,setPairGoal} from '../../lib/metas';
 import {replan} from '../../lib/reprogramar';
 import {apply} from '../../lib/recalcular';
 
@@ -104,6 +104,7 @@ export async function PATCH(req:NextRequest){
     try{
       if(action==='new')start(book,input.edit.setup,randomUUID());
       else if(action==='goals')setCategoryGoal(book,input.edit.level,input.edit.goal);
+      else if(action==='pairGoal')setPairGoal(book,input.edit.name,input.edit.categoryA,input.edit.categoryB,input.edit.goal);
       else if(action==='schedule')replan(book,input.edit.hours);
       else if(action==='score')result(book,input.edit.result);
       else apply(book,input.edit);

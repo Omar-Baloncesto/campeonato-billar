@@ -1,20 +1,34 @@
 import type {Book} from './gestion-model';
-import {integer,norm,type Setup} from './competencia';
+import {integer,norm,modeOf,pairLevels,type Setup,type Entry,type Level,type PairLevel} from './competencia';
 import {excluded,effective,groupAbsent,settled} from './wo';
 
-export const levels=['Primera','Segunda','Parejas'] as const;
-export type Level=typeof levels[number];
-export const levelFor=(s:Setup,category:string):Level=>s.mode==='Parejas'?'Parejas':category==='Segunda'?'Segunda':'Primera';
-export const defaultGoal=(s:Setup,level:Level)=>s.goals?.[level]??(level==='Segunda'?17:20);
+export type {Level} from './competencia';
+export const levels=['Primera','Segunda',...pairLevels,'Parejas'] as const;
+export const isPairLevel=(level:Level)=>level!=='Primera'&&level!=='Segunda';
+export function pairLevel(a:string,b='Primera'):PairLevel{
+  return pairLevels[Number(a==='Segunda')+Number(b==='Segunda')];
+}
+export const levelFor=(s:Setup,t:Pick<Entry,'category'|'partnerCategory'>):Level=>
+  s.mode==='Parejas'?pairLevel(t.category,t.partnerCategory):t.category==='Segunda'?'Segunda':'Primera';
+export const defaultGoal=(s:Setup,level:Level)=>s.goals?.[level]??(isPairLevel(level)?s.goals?.Parejas??20:level==='Segunda'?17:20);
+
+export function updatePair(s:Setup,t:Entry,change:Partial<Entry>){
+  const next={...t,...change};
+  return {...next,goal:defaultGoal(s,levelFor(s,next))};
+}
 
 export function setDraftGoal(s:Setup,level:Level,goal:number):Setup{
   integer(goal,1,999,'La meta');
-  return {...s,goals:{...s.goals,[level]:goal},teams:s.teams.map(t=>
-    levelFor(s,t.category)===level?{...t,goal}:t)};
+  const all=s.mode==='Parejas'&&level==='Parejas';
+  const goals={...s.goals,[level]:goal};
+  if(all)for(const type of pairLevels)goals[type]=goal;
+  return {...s,goals,teams:s.teams.map(t=>all||levelFor(s,t)===level?{...t,goal}:t)};
 }
 
 export function rosterLevel(b:Book,row:string[]){
-  return b.__torneo?.[0]?.[2]==='Parejas'?'Parejas':levels.find(level=>norm(row[2]||'')===norm(level));
+  const type=norm(row[2]||'');
+  if(modeOf(b)==='Parejas')return pairLevels.find(level=>norm(level)===type)??'Parejas';
+  return levels.find(level=>!isPairLevel(level)&&norm(level)===type);
 }
 
 // La ficha de cada partida cerrada conserva la meta con la que se disputó.
@@ -49,11 +63,18 @@ export function setCategoryGoal(b:Book,level:Level,goal:number){
   if(!levels.includes(level))throw Error('Selecciona una categoría válida.');
   integer(goal,1,999,'La meta');
   const roster=b['Base de Datos'].slice(2).filter(r=>r[1]);
-  const selected=roster.filter(r=>rosterLevel(b,r)===level);
+  const pairs=modeOf(b)==='Parejas';
+  const selected=roster.filter(r=>pairs&&level==='Parejas'||rosterLevel(b,r)===level);
   if(!selected.length)throw Error('La categoría no tiene inscritos en este campeonato.');
   const value=String(goal);
   for(const r of selected)r[4]=value;
   pendingGoals(b,new Map(selected.map(r=>[r[1],value])));
+  if(pairs){
+    for(const type of pairLevels){
+      if(level===type||level==='Parejas')savePairDefault(b,type,value);
+    }
+    if(level!=='Parejas')return selected.length;
+  }
   for(const row of b.CONFIGURACION){
     const label=norm(row[0]||'');
     if(!label.startsWith('carambolas'))continue;
@@ -61,4 +82,43 @@ export function setCategoryGoal(b:Book,level:Level,goal:number){
       (roster.length===selected.length&&/semifinal|final|preliminar/.test(label)))row[1]=value;
   }
   return selected.length;
+}
+
+function savePairDefault(book:Book,level:PairLevel,value:string){
+  const label='Meta '+level;
+  const row=book.CONFIGURACION.find(r=>r[0]===label);
+  if(row)row[1]=value;
+  else book.CONFIGURACION.push([label,value]);
+}
+
+export function pairDefault(book:Book,level:PairLevel){
+  const value=book.CONFIGURACION.find(r=>r[0]==='Meta '+level)?.[1];
+  const prior=book['Base de Datos'].slice(2).find(r=>r[2]===level)?.[4];
+  return Number(value)||Number(prior)||20;
+}
+
+export function members(book:Book,row:string[]){
+  const meta=book.__torneo?.[Number(row[0])];
+  const level=rosterLevel(book,row);
+  if(meta?.[2]&&meta[3]&&pairLevel(meta[2],meta[3])===level)return [meta[2],meta[3]];
+  return level&&level!=='Parejas'?level.split(' + '):['Primera','Primera'];
+}
+
+export function setPairGoal(b:Book,name:string,a:string,partner:string,goal:number){
+  if(modeOf(b)!=='Parejas'||![a,partner].every(x=>x==='Primera'||x==='Segunda'))throw Error('Revisa las categorías de la pareja.');
+  integer(goal,1,999,'La meta');
+  const row=b['Base de Datos'].slice(2).find(r=>r[1]===name);
+  const p=b.JUGADORES.slice(1).find(r=>r[1]===name);
+  const meta=row&&Number(row[0])>0&&b.__torneo[Number(row[0])];
+  if(!row||!p||!meta||!name)throw Error('No se encontró la pareja.');
+  const type=pairLevel(a,partner);
+  meta[2]=a;meta[3]=partner;
+  row[2]=p[3]=type;
+  row[4]=String(goal);
+  pendingGoals(b,new Map([[name,row[4]]]));
+  for(const r of b.RankingGrupos.slice(2))if(r[1]===name)r[2]=type;
+  for(const r of b.RankingFinal.slice(2)){
+    if(r[1]===name)r[2]=type;
+    if(r[15]===name)r[16]=type;
+  }
 }

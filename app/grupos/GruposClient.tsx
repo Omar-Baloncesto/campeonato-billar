@@ -231,9 +231,7 @@ export default function GruposClient({first,
             </div>
             {config.mixedCategories && (
               <p className="px-4 py-3 text-[10px] text-text-muted/70 border-t border-border-subtle leading-relaxed">
-                Torneo con hándicap: primera categoría hace {config.carambolasPrimera} carambolas y
-                segunda {config.carambolasSegunda}. El punto de cada partido se lo lleva quien consiga
-                el mayor porcentaje de su propio objetivo, no quien haga más carambolas.
+                Gana quien alcance el mayor porcentaje de su propia meta de carambolas.
               </p>
             )}
           </div>

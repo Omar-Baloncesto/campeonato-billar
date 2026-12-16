@@ -5,7 +5,7 @@ import {tournamentAverage,groupAverage,excluded} from '../lib/wo';
 import {fmtAvg} from '../lib/format';
 import {titleOf,norm,toISO,time24,type Match,type Result,type Category,type DraftState,categories} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
-import Metas from './Metas';
+import Metas,{PairEditor} from './Metas';
 import {rosterLevel,type Level} from '../lib/metas';
 import Dias from './Dias';
 import {settings} from '../lib/reprogramar';
@@ -65,6 +65,11 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
     const level=rosterLevel(book,row);
     if(row[1]&&level)(goals[level]??=[]).push(+row[4]);
   }
+  if(category==='parejas')goals.Parejas=book['Base de Datos'].slice(2).filter(r=>r[1]).map(r=>+r[4]);
+  async function saveGoals(data:object){
+    wait(true);
+    try{await send(data);}finally{wait(false);}
+  }
   return <div className="org">
     {dates&&<Dias initial={settings(book)} games={all} close={()=>editDates(false)}
       preview={hours=>send({action:'schedule',hours},true)}
@@ -75,10 +80,10 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
         <button disabled={busy} aria-expanded={goalsOpen} onClick={()=>{editGoals(!goalsOpen);info('');}}>Meta por categoría</button>
         {done<all.length&&!dates&&<button disabled={busy} onClick={()=>{editDates(true);info('');window.scrollTo(0,0);}}>Editar días de juego</button>}
         <button className="mg-main" disabled={busy} onClick={archive}>Guardar y crear otro</button></div></div>
-      {goalsOpen&&<Metas goals={goals} published busy={busy} apply={async(level,goal)=>{
-        wait(true);
-        try{await send({action:'goals',level,goal});}finally{wait(false);}
-      }}/>}
+      {goalsOpen&&<>
+        <Metas goals={goals} published busy={busy} apply={(level,goal)=>saveGoals({action:'goals',level,goal})}/>
+        {category==='parejas'&&<PairEditor book={book} busy={busy} apply={saveGoals}/>}
+      </>}
       <div className="mg-top"><b>{win?'Campeón · '+win:done===all.length?'Final sin campeón':'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <progress value={done} max={all.length||1}/>
       {book.__torneo?.[0]?.[4]&&<b>Suplente · {book.__torneo[0][4]}</b>}

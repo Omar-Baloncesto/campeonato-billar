@@ -1,19 +1,19 @@
 'use client';
 import {useState,useLayoutEffect,useEffect,useSyncExternalStore} from 'react';
 import type {Book} from '../lib/gestion-model';
-import {type Setup,type Match,type Entry,type Category,categories,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
+import {type Setup,type Match,type Entry,type Category,pairLevels,categories,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
 import {balanced,bucketsFor,suggested} from '../lib/distribucion';
 import {matches,start} from '../lib/formato';
 import type {DraftStore} from './borrador';
 import Dias,{Days} from './Dias';
 import {scheduleDays} from '../lib/horarios';
 import Metas from './Metas';
-import {defaultGoal,levelFor,setDraftGoal,type Level} from '../lib/metas';
+import {defaultGoal,levelFor,members,pairDefault,setDraftGoal,updatePair,type Level} from '../lib/metas';
 import Grupos from './Grupos';
 
 export type Send=(edit:object,preview?:boolean)=>Promise<Match[]>;
 
-function shuffle(values:string[]){
+function shuffle<T>(values:T[]){
   const arr=values.slice();
   for(let i=arr.length-1;i>0;i--){
     const j=Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*(i+1));
@@ -25,7 +25,8 @@ const up=()=>window.scrollTo({top:0,behavior:'smooth'});
 export default function Nuevo({store,discarded,book,category,empty,send,close,history}:{store:DraftStore;discarded:()=>void;book:Book;category:Category;empty:boolean;send:Send;close:()=>void;history:()=>void}){
   function entry(name='',partner=''):Entry{
     const level=category==='segunda'?'Segunda':'Primera';
-    return {name,partner,goal:defaultGoal(s,levelFor(s,level)),category:level,players:'',city:'',color:''};
+    const t={name,partner,category:level,partnerCategory:s.mode==='Parejas'?'Primera':undefined,players:'',city:'',color:''};
+    return {...t,goal:defaultGoal(s,levelFor(s,t))};
   }
   const [initial]=useState(store.data);
   const [s,set]=useState<Setup>(()=>initial?.setup??({mode:category==='parejas'?'Parejas':'Individual',title:'',end:new Date(Date.now()-18000000+13*86400000).toISOString().slice(0,10),until:'22:00',weekdays:[1,2,3,4,5,6,0],start:new Date(Date.now()-18000000).toISOString().slice(0,10),
@@ -85,6 +86,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
   function edit(i:number,p:Partial<Entry>){change({teams:s.teams.map((t,j)=>i===j?{...t,...p}:t)});}
   function paste(random:boolean){
     let arr=pending.slice(),reserve=s.reserve;
+    const returning=odd&&!!reserve?.trim();
     if(!arr.length)return warn('Escribe los nombres para añadirlos.');
     if(odd&&reserve?.trim()){arr.unshift(reserve.trim());reserve='';}
     else if(odd){
@@ -93,8 +95,16 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     }
     if(random)arr=shuffle(arr);
     const teams=s.teams.slice();
-    for(let i=0;i<arr.length;i+=pair?2:1)teams.push(entry(arr[i],pair?arr[i+1]:''));
-    change({teams,reserve});write('');choose('');
+    for(let i=0;i<arr.length;i+=pair?2:1){
+      const t=entry(arr[i],pair?arr[i+1]:'');
+      if(returning&&s.reserveCategory){
+        if(t.name===s.reserve?.trim())t.category=s.reserveCategory;
+        if(t.partner===s.reserve?.trim())t.partnerCategory=s.reserveCategory;
+        t.goal=defaultGoal(s,levelFor(s,t));
+      }
+      teams.push(t);
+    }
+    change({teams,reserve,reserveCategory:odd?undefined:s.reserveCategory});write('');choose('');
   }
   function load(){
     if((s.teams.length||list.trim()||s.reserve)&&!confirm('¿Reemplazar el borrador de inscritos por la lista actual?'))return;
@@ -112,16 +122,33 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     for(let i=0;i<names.length;i+=pair?2:1){
       const t=entry(names[i],pair?names[i+1]:'');
       const r=byName.get(nameOf(t))||byName.get(t.name);
+      if(pair&&previousPairs&&r)[t.category,t.partnerCategory]=members(book,r);
       const priorGoal=r?.[2]===t.category||pair&&previousPairs?Number(r?.[4])||t.goal:t.goal;
-      teams.push({...t,goal:s.goals?.[levelFor(s,t.category)]??priorGoal,city:r?.[3]||''});
+      teams.push({...t,goal:s.goals?.[levelFor(s,t)]??priorGoal,city:r?.[3]||''});
     }
-    write('');change({teams,reserve:pair?prior:'',assignment:undefined,groupCount:undefined});
+    const goals={...s.goals};
+    if(pair&&previousPairs)for(const level of pairLevels)goals[level]??=goals.Parejas??pairDefault(book,level);
+    const reserveCategory=pair&&prior?book.CONFIGURACION.find(r=>r[0]==='Categoría del suplente')?.[1]:undefined;
+    write('');change({teams,goals,reserve:pair?prior:'',reserveCategory,assignment:undefined,groupCount:undefined});
   }
   function swapReserve(index:number){
     if(index<0)return;
     const teams=s.teams.slice(),i=Math.floor(index/2),key=index%2?'partner':'name';
-    teams[i]={...teams[i],[key]:s.reserve||''};
-    change({teams,reserve:people[index]});
+    const memberLevel=index%2?'partnerCategory':'category';
+    const reserveCategory=teams[i][memberLevel]??'Primera';
+    teams[i]=updatePair(s,teams[i],{[key]:s.reserve||'',[memberLevel]:s.reserveCategory??'Primera'});
+    change({teams,reserve:people[index],reserveCategory});
+  }
+  function remix(){
+    const players=shuffle(s.teams.flatMap(t=>[
+      {name:t.name,category:t.category},{name:t.partner,category:t.partnerCategory??'Primera'}
+    ]));
+    change({teams:s.teams.map((t,i)=>{
+      const [a,b]=[players[2*i],players[2*i+1]];
+      const same=s.teams.find(v=>v.name===a.name&&v.partner===b.name||v.name===b.name&&v.partner===a.name);
+      const next=updatePair(s,t,{name:a.name,category:a.category,partner:b.name,partnerCategory:b.category});
+      return same?{...next,goal:same.goal}:next;
+    })});
   }
   function prepare(){
     try{
@@ -129,6 +156,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       const teams=s.teams.map(t=>({...t,name:t.name.trim(),partner:t.partner.trim()})),reserve=s.reserve?.trim()||'';
       if(teams.length<2)throw Error('Se necesitan al menos dos '+unit+'.');
       if(pair&&teams.some(t=>!t.name||!t.partner))throw Error('Completa las dos personas de cada pareja. Para una persona sin compañero usa Suplente.');
+      if(pair&&teams.some(t=>!Number.isInteger(t.goal)||t.goal<1||t.goal>999))throw Error('Indica una meta de 1 a 999 carambolas para cada pareja.');
       const groupCount=s.groupCount??suggested(teams.length,s.size);
       const setup={...s,title:s.title.trim(),teams,groupCount,reserve};
       validate(setup);
@@ -152,10 +180,12 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       show(games);move(4);
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  const main=levelFor(s,category==='segunda'?'Segunda':'Primera');
-  const goals:Partial<Record<Level,number[]>>={[main]:[]};
-  for(const t of s.teams)(goals[levelFor(s,t.category)]??=[]).push(t.goal);
-  const metas=<Metas goals={goals} defaults={{[main]:defaultGoal(s,main)}} busy={busy}
+  const shown:readonly Level[]=pair?pairLevels:[category==='segunda'?'Segunda':'Primera'];
+  const goals:Partial<Record<Level,number[]>>={};
+  const goalDefaults:Partial<Record<Level,number>>={};
+  for(const level of shown){goals[level]=[];goalDefaults[level]=defaultGoal(s,level);}
+  for(const t of s.teams)(goals[levelFor(s,t)]??=[]).push(t.goal);
+  const metas=<Metas goals={goals} defaults={goalDefaults} busy={busy}
     apply={(level,goal)=>{
       const next=setDraftGoal(s,level,goal);
       if(step===4)show(build(next));
@@ -173,7 +203,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     {step===1&&<><h2>Configura el torneo</h2>
       <label>Nombre del campeonato<input maxLength={90} value={s.title} placeholder="Ej. Copa de verano" onChange={e=>change({title:e.target.value})}/></label>
       <Days value={s} change={change}/>
-      <details><summary>Meta por categoría</summary>{metas}</details>
+      {pair?metas:<details><summary>Meta por categoría</summary>{metas}</details>}
       <div className="org-grid">
         {fields.map(([k,label])=><label key={k}>{label}<input type="number" min="1" value={s[k]||''} onChange={e=>change({[k]:+e.target.value})}/></label>)}
         <label>{pair?'Parejas':'Jugadores'} por grupo (aprox.)<input type="number" min="2" value={s.size||''} onChange={e=>change({size:+e.target.value})}/></label>
@@ -192,21 +222,26 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       </details>
       {pair&&<div className="org-box">
         <div className="org-grid"><label>Suplente (opcional)<input placeholder="Nombre sin compañero" value={s.reserve||''} onChange={e=>change({reserve:e.target.value})}/></label>
+          {!!s.reserve?.trim()&&<label>Categoría del suplente<select value={s.reserveCategory??'Primera'} onChange={e=>change({reserveCategory:e.target.value})}><option>Primera</option><option>Segunda</option></select></label>}
           {!!s.reserve?.trim()&&people.length>0&&<label>Cambiar suplente por<select value="" onChange={e=>swapReserve(+e.target.value-1)}><option value="">Selecciona un integrante</option>
           {people.map((p,i)=>p&&<option key={i} value={i+1}>{p}</option>)}</select></label>}</div>
         <span>El suplente queda en la lista de inscritos, sin partidos ni puntos.</span>
       </div>}
-      <div className="org-roster">{s.teams.map((t,i)=><div className="org-entry" key={i}>
+      <div className="org-roster">{s.teams.map((t,i)=><div className={pair?'org-entry org-pair':'org-entry'} key={i}>
         <b>{i+1}</b>
         <label>{pair?'Integrante A':'Jugador'}<input value={t.name} onChange={e=>edit(i,{name:e.target.value})}/></label>
-        {pair?<label>Integrante B<input value={t.partner} onChange={e=>edit(i,{partner:e.target.value})}/></label>:
-        <label>Categoría<select value={t.category} onChange={e=>edit(i,{category:e.target.value,goal:defaultGoal(s,levelFor(s,e.target.value))})}><option>Primera</option><option>Segunda</option></select></label>}
-        <label>Meta<input type="number" min="1" value={t.goal||''} onChange={e=>edit(i,{goal:+e.target.value})}/></label>
+        {pair?<>
+          <label>Categoría A<select value={t.category} onChange={e=>edit(i,updatePair(s,t,{category:e.target.value}))}><option>Primera</option><option>Segunda</option></select></label>
+          <label>Integrante B<input value={t.partner} onChange={e=>edit(i,{partner:e.target.value})}/></label>
+          <label>Categoría B<select value={t.partnerCategory??'Primera'} onChange={e=>edit(i,updatePair(s,t,{partnerCategory:e.target.value}))}><option>Primera</option><option>Segunda</option></select></label>
+        </>:
+        <label>Categoría<select value={t.category} onChange={e=>edit(i,{category:e.target.value,goal:defaultGoal(s,levelFor(s,{category:e.target.value}))})}><option>Primera</option><option>Segunda</option></select></label>}
+        <label>{pair?'Meta de la pareja':'Meta'}<input type="number" min="1" max="999" value={t.goal||''} onChange={e=>edit(i,{goal:+e.target.value})}/></label>
         <label>Ciudad<input value={t.city} onChange={e=>edit(i,{city:e.target.value})}/></label>
         <button aria-label={'Quitar inscripción '+(i+1)} onClick={()=>change({teams:s.teams.filter((_,j)=>i!==j)})}>×</button>
       </div>)}</div>
       <div className="mg-top"><button onClick={()=>{change({teams:[...s.teams,entry()]});requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.org-roster .org-entry:last-child input')?.focus());}}>+ Añadir {pair?'pareja':'jugador'}</button>
-        {pair&&s.teams.length>1&&<button onClick={()=>{const a=shuffle(people);change({teams:s.teams.map((t,i)=>({...t,name:a[i*2],partner:a[i*2+1]}))});}}>Mezclar integrantes</button>}</div>
+        {pair&&s.teams.length>1&&<button onClick={remix}>Mezclar integrantes</button>}</div>
       <div className="mg-actions"><button onClick={()=>move(1)}>Atrás</button>
       <button className="mg-main" onClick={prepare}>Conformar grupos →</button></div></>}
     {(step===3||step===4&&!dates)&&<details><summary>Meta por categoría</summary>{metas}</details>}
@@ -221,7 +256,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     {step===4&&!dates&&<><h2>{s.title} · Vista previa</h2>
       <p>{s.teams.length} {unit} · {s.groupCount} grupos · {preview.length} partidos en total. El campeonato actual sigue publicado hasta que confirmes.</p>
       {s.reserve&&<b>Suplente · {s.reserve}</b>}
-      <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} className="org-box"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>)}</div>)}</div>
+      <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} className="org-box"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}{pair&&<span> · {levelFor(s,s.teams[j])} · Meta {s.teams[j].goal}</span>}</div>)}</div>)}</div>
       <div className="mg-actions"><button disabled={busy} onClick={()=>{editDates(true);up();}}>Editar días de juego</button>
         <button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button>
         <button disabled={busy} onClick={()=>move(3)}>Ajustar grupos</button>
