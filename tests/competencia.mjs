@@ -390,3 +390,75 @@ test('Reprogramación en eliminación respeta el último partido, su duración y
   const finish=Math.max(...closed.map(m=>Date.parse(toISO(m.date)+'T'+m.time+'Z')+3600000));
   assert(matches(b).filter(m=>!m.done).every(m=>Date.parse(toISO(m.date)+'T'+m.time+'Z')>=finish));
 });
+
+const {setDraftGoal,defaultGoal,setCategoryGoal}=require('../app/lib/metas.ts');
+test('Meta de borrador por categoría, con inscritos nuevos y sorteo ya hecho',()=>{
+  const s=setup(6,2);
+  s.teams[2].category='Segunda';
+  s.assignment=[1,1,1,2,2,2];
+  s.overrides={Grupos1:{date:'2027-01-03',time:'19:45'}};
+  const next=setDraftGoal(s,'Primera',31);
+  assert.deepEqual(next.teams.map(t=>t.goal),[31,31,20,31,31,31]);
+  assert.equal(defaultGoal(next,'Primera'),31);
+  assert.equal(defaultGoal(next,'Segunda'),17);
+  assert.deepEqual(next.assignment,s.assignment);
+  assert.deepEqual(next.overrides,s.overrides);
+  assert.equal(s.teams[0].goal,20);
+});
+test('Meta masiva en torneo mixto conserva resultados, W.O., horarios y la otra categoría',()=>{
+  const b=blank(),s=setup(6,1);
+  s.teams.forEach((t,i)=>{if(i%2){t.category='Segunda';t.goal=17;}});
+  start(b,s,'test');normalizeRows(b);
+  score(b,matches(b)[0]);score(b,matches(b)[1],'AB');
+  const old=structuredClone(b);
+  for(const v of [0,-1,1.5,'25',1000])assert.throws(()=>setCategoryGoal(b,'Segunda',v));
+  for(const l of ['Parejas','Mixta',''])assert.throws(()=>setCategoryGoal(b,l,25));
+  assert.deepEqual(b,old);
+  assert.equal(setCategoryGoal(b,'Segunda',25),3);
+  assert.equal(b.CONFIGURACION[5][1],'20');
+  assert.equal(b.CONFIGURACION[6][1],'25');
+  assert.deepEqual(b.RankingGrupos,old.RankingGrupos);
+  assert.deepEqual(b.GRUPOS,old.GRUPOS);
+  const expected=name=>s.teams.find(t=>t.name===name).category==='Segunda'?'25':'20';
+  for(const m of matches(b).filter(m=>m.stage==='Grupos')){
+    const r=b.RESULTADOS[m.index],key=r[0]+'-'+r[1];
+    const f=b.FIXTURE_GRUPOS.find(f=>f[0]+'-'+f[1]===key);
+    const c=b.Calendario.find(c=>c[3]+'-'+c[4]==='Grupo '+key);
+    const goals=m.done?old.RESULTADOS[m.index].slice(12,14):[expected(m.home),expected(m.away)];
+    assert.deepEqual(m.goals,goals);
+    assert.deepEqual([f[3],f[5]],goals);
+    assert.deepEqual([c[6],c[8]],goals);
+    assert.deepEqual(c.slice(0,5),old.Calendario[b.Calendario.indexOf(c)].slice(0,5));
+    if(m.done)assert.deepEqual(r,old.RESULTADOS[m.index]);
+  }
+  score(b,matches(b)[1],'',true);
+  const reopened=matches(b)[1];
+  assert.deepEqual(reopened.goals,[expected(reopened.home),expected(reopened.away)]);
+});
+for(const mode of ['Individual','Parejas']){
+  test(mode+' · cambio de meta entre semifinales conserva el ganador y llega a la final',()=>{
+    const b=blank(),s=setup(4,1,mode);
+    const level=mode==='Parejas'?'Parejas':'Segunda';
+    for(const t of s.teams)t.category='Segunda';
+    start(b,setDraftGoal(s,level,18),'test');normalizeRows(b);
+    for(const m of matches(b).filter(m=>m.stage==='Grupos'))score(b,m);
+    const ko=()=>matches(b).filter(m=>m.stage==='Eliminación');
+    const first=ko()[0];
+    score(b,first);
+    const old=structuredClone(b['Eliminación Simple'][first.index]);
+    const groupResults=structuredClone(b.RESULTADOS);
+    assert.equal(setCategoryGoal(b,level,30),4);
+    assert.deepEqual(ko()[0].goals,['18','18']);
+    assert.deepEqual(ko()[1].goals,['30','30']);
+    score(b,ko()[1],'A');
+    assert.deepEqual(ko()[2].goals,['30','30']);
+    setCategoryGoal(b,level,32);
+    assert.deepEqual(ko()[1].goals,['30','30']);
+    assert.deepEqual(ko()[2].goals,['32','32']);
+    score(b,ko()[2]);
+    assert.deepEqual(b['Eliminación Simple'][first.index],old);
+    assert.deepEqual(b.RESULTADOS,groupResults);
+    assert.equal(b.CONFIGURACION[10][1],'32');
+    assert.ok(champion(b));
+  });
+}

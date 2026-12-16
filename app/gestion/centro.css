@@ -58,3 +58,9 @@
 .org-week{align-items:end}
 .org-days summary,.org-wizard summary{cursor:pointer}
 .org-wizard [role=status]{color:var(--m-muted);font-size:14px}
+
+.org-box h3{font-size:17px;font-weight:750}
+.goal-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,170px) auto;align-items:end;gap:14px;margin-top:14px}
+.goal-line>div{align-self:center}
+.goal-line>div>div{color:var(--m-muted);font-size:13px}
+@media(max-width:560px){.goal-line{grid-template-columns:1fr auto;gap:8px}.goal-line>div{grid-column:1/-1}}

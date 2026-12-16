@@ -6,7 +6,7 @@ export type Category=keyof typeof categories;
 export type DraftData={setup:Setup;step:number;list:string;pick:string;auto:boolean};
 export type DraftState={revision:string;data:DraftData|null;filled:Category[]};
 export type Hours={start:string;time:string;duration:number;end?:string;weekdays?:number[];until?:string;include?:string[];exclude?:string[]};
-export type Setup=Hours&{overrides?:Record<string,{date:string;time:string}>;title:string;mode:string;days:number;size:number;
+export type Setup=Hours&{goals?:Partial<Record<'Primera'|'Segunda'|'Parejas',number>>;overrides?:Record<string,{date:string;time:string}>;title:string;mode:string;days:number;size:number;
   limit:number;seconds:number;legs:number;teams:Entry[];groupCount?:number;assignment?:number[];reserve?:string};
 export type Result={runs?:string[];stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
 export type Archive={revision:number;category:Category;trash:boolean;id:string;title:string;date:string;mode:string};

@@ -52,6 +52,12 @@ export default function ConfigClient({
     if (p.category) categoryCounts[p.category] = (categoryCounts[p.category] || 0) + 1;
   }
 
+  const categories = Object.keys(categoryCounts);
+  function goalFor(category?: string) {
+    const values = new Set(players.filter(p => !category || p.category === category).map(p => p.target));
+    if (values.size > 1) return 'Según participante';
+    return [...values][0] ?? '—';
+  }
   const inactive = players.filter(p => !p.active).length;
   const sizes = [...new Set(groups.map(g => g.standings.length))].sort((a, b) => a - b);
 
@@ -80,19 +86,14 @@ export default function ConfigClient({
 
         <Section
           title="Reglas de juego"
-          subtitle={
-            config.mixedCategories
-              ? 'Se cruzan las dos categorías: gana quien consiga el mayor porcentaje de su propio objetivo.'
-              : 'Todos los jugadores tienen el mismo objetivo, así que gana quien haga más carambolas.'
-          }
+          subtitle="Metas vigentes. Las partidas resueltas conservan sus metas originales."
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Field label="Carambolas · primera categoría" value={config.carambolasPrimera} hint="objetivo de la partida" />
-            <Field label="Carambolas · segunda categoría" value={config.carambolasSegunda} hint="objetivo de la partida" />
+            {categories.map(cat => <Field key={cat} label={`Carambolas · ${cat}`} value={goalFor(cat)} />)}
             <Field label="Límite de entradas" value={config.entriesLimit} hint="máximo de entradas por partida" />
             <Field label="Tiempo por entrada" value={`${config.timePerEntry} s`} />
-            <Field label="Carambolas · semifinal" value={config.carambolasSemifinal} />
-            <Field label="Carambolas · final" value={config.carambolasFinal} />
+            <Field label="Carambolas · semifinal" value={players.length ? goalFor() : config.carambolasSemifinal} />
+            <Field label="Carambolas · final" value={players.length ? goalFor() : config.carambolasFinal} />
           </div>
         </Section>
 
@@ -113,7 +114,6 @@ export default function ConfigClient({
                   key={cat}
                   label={cat}
                   value={n}
-                  hint={`objetivo ${cat.toLowerCase().startsWith('prim') ? config.carambolasPrimera : config.carambolasSegunda} carambolas`}
                 />
               ))}
             </div>

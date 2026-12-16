@@ -5,6 +5,8 @@ import {tournamentAverage,groupAverage,excluded} from '../lib/wo';
 import {fmtAvg} from '../lib/format';
 import {titleOf,norm,toISO,time24,type Match,type Result,type Category,type DraftState,categories} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
+import Metas from './Metas';
+import {rosterLevel,type Level} from '../lib/metas';
 import Dias from './Dias';
 import {settings} from '../lib/reprogramar';
 import {draftStore} from './borrador';
@@ -18,6 +20,7 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
   const [store]=useState(()=>draftStore(category,draft));
   const [create,toggle]=useState(!!store.data);
   const [generation,restart]=useState(0);
+  const [goalsOpen,editGoals]=useState(false);
   const [dates,editDates]=useState(false);
   const [ranking,view]=useState(false);
   const [q,search]=useState(''),[stage,select]=useState(''),[status,filter]=useState('');
@@ -58,6 +61,11 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
   if(create||empty)return <Nuevo store={store} key={generation} discarded={()=>{restart(v=>v+1);toggle(false);}} category={category} empty={empty} book={book} send={send} close={()=>{reset();toggle(false);}} history={history}/>;
+  const goals:Partial<Record<Level,number[]>>={};
+  for(const row of book['Base de Datos'].slice(2)){
+    const level=rosterLevel(book,row);
+    if(row[1]&&level)(goals[level]??=[]).push(+row[4]);
+  }
   return <div className="org">
     {dates&&<Dias initial={settings(book)} games={all} close={()=>editDates(false)}
       preview={hours=>send({action:'schedule',hours},true)}
@@ -65,8 +73,13 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
     <div className="org-card org-cover">
       <div className="mg-top"><div><small>{categories[category]} · {win||done===all.length?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
         <div className="mg-actions"><button disabled={busy} onClick={()=>toggle(true)}>{store.data?'Continuar borrador':'+ Nuevo campeonato'}</button>
+        <button disabled={busy} aria-expanded={goalsOpen} onClick={()=>{editGoals(!goalsOpen);info('');}}>Meta por categoría</button>
         {done<all.length&&!dates&&<button disabled={busy} onClick={()=>{editDates(true);info('');window.scrollTo(0,0);}}>Editar días de juego</button>}
         <button className="mg-main" disabled={busy} onClick={archive}>Guardar y crear otro</button></div></div>
+      {goalsOpen&&<Metas goals={goals} published busy={busy} apply={async(level,goal)=>{
+        wait(true);
+        try{await send({action:'goals',level,goal});}finally{wait(false);}
+      }}/>}
       <div className="mg-top"><b>{win?'Campeón · '+win:done===all.length?'Final sin campeón':'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <progress value={done} max={all.length||1}/>
       {book.__torneo?.[0]?.[4]&&<b>Suplente · {book.__torneo[0][4]}</b>}

@@ -1,3 +1,4 @@
+import {pendingGoals} from './metas';
 import {orderStandings,validateRuns} from './clasificacion';
 import {change,numbers,rename,type Book,type Edit} from './gestion-model';
 import {blanks,manual} from './competencia';
@@ -155,8 +156,8 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
         if(before?.[3]!==r[3]||before?.[4]!==r[4])r[5]=ratio(r[4],r[3]);
         if(before?.[7]!==r[7]||before?.[8]!==r[8])r[9]=ratio(r[8],r[7]);
       }
-      r[11]=goals.get(r[2])||'';
-      r[12]=goals.get(r[6])||'';
+      if(!settled(r)||!r[11])r[11]=goals.get(r[2])||'';
+      if(!settled(r)||!r[12])r[12]=goals.get(r[6])||'';
       const gap=(+r[11]&&+r[12]?+r[4]*+r[12]- +r[8]*+r[11]:+r[4]- +r[8])||+r[4]*+r[7]- +r[8]*+r[3];
       r[10]=!r[2]||!r[6]||(!real(r[2])&&!real(r[6]))?'':r[6]==='BYE'?r[2]:r[2]==='BYE'?r[6]:
         absent==='AB'?'':absent==='A'?r[6]:absent==='B'?r[2]:!has(r,4,8)?'':gap>=0?r[2]:r[6];
@@ -194,7 +195,9 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
   if(ranking[1]) ranking[1][27]=final||'';
 }
 export function apply(book:Book,edit:Edit){
-  const {section:s,index:i}=edit, before=change(book,edit),r=book[s][i];
+  const {section:s,index:i}=edit;
+  const priorOut=s==='RESULTADOS'&&book.RESULTADOS[i]&&groupAbsent(book.RESULTADOS[i])?excluded(book):null;
+  const before=change(book,edit),r=book[s][i];
   if((s==='JUGADORES'&&i>0)||(s==='Base de Datos'&&i>1)){
     if(before[1]&&!r[1])throw Error('Conserva el historial y cambia el campo Activo a NO.');
     if(book[s].some((t,k)=>k!==i&&t[1]===r[1]))throw Error('El jugador ya está registrado.');
@@ -204,15 +207,7 @@ export function apply(book:Book,edit:Edit){
       const p=book.JUGADORES.find(t=>t[1]===r[1]);
       if(p){p[3]=r[2];p[5]=r[3];}
       if(before[4]!==r[4]&&before[1]){
-        for(const match of book.RESULTADOS.slice(1)){
-          if(match[2]===r[1])match[12]=r[4];
-          if(match[6]===r[1])match[13]=r[4];
-        }
-        for(const match of book.FIXTURE_GRUPOS.slice(1)){
-          if(match[2]===r[1])match[3]=r[4];
-          if(match[4]===r[1])match[5]=r[4];
-        }
-        groups(book);knockout(book);
+        pendingGoals(book,new Map([[r[1],r[4]]]));
       }
     }else{
       const p=book['Base de Datos'].find(t=>t[1]===r[1]);
@@ -235,6 +230,12 @@ export function apply(book:Book,edit:Edit){
       numbers(r,[0,1,3,4,7,8,12,13]);
       if(!has(r,0,1,2,6,12,13)||r[2]===r[6]||!+r[12]||!+r[13])throw Error('Revisa los jugadores, el partido y las dos metas.');
       if([3,4,7,8].some(c=>r[c])&&!has(r,3,7))throw Error('Indica las carambolas de ambos jugadores. El promedio requiere las entradas.');
+    }
+    if(priorOut||(!r[3]&&!r[7]&&(before[3]||before[7]))){
+      // Al anular una ausencia pueden reabrirse también los W.O. automáticos.
+      const roster=book['Base de Datos'].slice(2);
+      pendingGoals(book,new Map(roster.map(p=>[p[1],p[4]])),match=>
+        match===r||!!priorOut&&(priorOut.has(match[2])||priorOut.has(match[6])));
     }
     groups(book);
   }

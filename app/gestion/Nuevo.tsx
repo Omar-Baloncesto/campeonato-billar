@@ -7,6 +7,8 @@ import {matches,start} from '../lib/formato';
 import type {DraftStore} from './borrador';
 import Dias,{Days} from './Dias';
 import {scheduleDays} from '../lib/horarios';
+import Metas from './Metas';
+import {defaultGoal,levelFor,setDraftGoal,type Level} from '../lib/metas';
 import Grupos from './Grupos';
 
 export type Send=(edit:object,preview?:boolean)=>Promise<Match[]>;
@@ -22,7 +24,8 @@ function shuffle(values:string[]){
 const up=()=>window.scrollTo({top:0,behavior:'smooth'});
 export default function Nuevo({store,discarded,book,category,empty,send,close,history}:{store:DraftStore;discarded:()=>void;book:Book;category:Category;empty:boolean;send:Send;close:()=>void;history:()=>void}){
   function entry(name='',partner=''):Entry{
-    return {name,partner,goal:category==='segunda'?17:20,category:category==='segunda'?'Segunda':'Primera',players:'',city:'',color:''};
+    const level=category==='segunda'?'Segunda':'Primera';
+    return {name,partner,goal:defaultGoal(s,levelFor(s,level)),category:level,players:'',city:'',color:''};
   }
   const [initial]=useState(store.data);
   const [s,set]=useState<Setup>(()=>initial?.setup??({mode:category==='parejas'?'Parejas':'Individual',title:'',end:new Date(Date.now()-18000000+13*86400000).toISOString().slice(0,10),until:'22:00',weekdays:[1,2,3,4,5,6,0],start:new Date(Date.now()-18000000).toISOString().slice(0,10),
@@ -109,7 +112,8 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     for(let i=0;i<names.length;i+=pair?2:1){
       const t=entry(names[i],pair?names[i+1]:'');
       const r=byName.get(nameOf(t))||byName.get(t.name);
-      teams.push({...t,goal:r?.[2]===t.category||pair&&previousPairs?Number(r?.[4])||t.goal:t.goal,city:r?.[3]||''});
+      const priorGoal=r?.[2]===t.category||pair&&previousPairs?Number(r?.[4])||t.goal:t.goal;
+      teams.push({...t,goal:s.goals?.[levelFor(s,t.category)]??priorGoal,city:r?.[3]||''});
     }
     write('');change({teams,reserve:pair?prior:'',assignment:undefined,groupCount:undefined});
   }
@@ -148,6 +152,15 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       show(games);move(4);
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
+  const main=levelFor(s,category==='segunda'?'Segunda':'Primera');
+  const goals:Partial<Record<Level,number[]>>={[main]:[]};
+  for(const t of s.teams)(goals[levelFor(s,t.category)]??=[]).push(t.goal);
+  const metas=<Metas goals={goals} defaults={{[main]:defaultGoal(s,main)}} busy={busy}
+    apply={(level,goal)=>{
+      const next=setDraftGoal(s,level,goal);
+      if(step===4)show(build(next));
+      set(next);warn('');
+    }}/>;
   const fields:[keyof Pick<Setup,'seconds'|'limit'>,string][]=[['limit','Límite de entradas'],['seconds','Segundos por entrada']];
   return <div className="org-card org-wizard">
     <div className="mg-top"><small>{categories[category]} · Nuevo campeonato · {step} de 4</small>
@@ -160,6 +173,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     {step===1&&<><h2>Configura el torneo</h2>
       <label>Nombre del campeonato<input maxLength={90} value={s.title} placeholder="Ej. Copa de verano" onChange={e=>change({title:e.target.value})}/></label>
       <Days value={s} change={change}/>
+      <details><summary>Meta por categoría</summary>{metas}</details>
       <div className="org-grid">
         {fields.map(([k,label])=><label key={k}>{label}<input type="number" min="1" value={s[k]||''} onChange={e=>change({[k]:+e.target.value})}/></label>)}
         <label>{pair?'Parejas':'Jugadores'} por grupo (aprox.)<input type="number" min="2" value={s.size||''} onChange={e=>change({size:+e.target.value})}/></label>
@@ -167,6 +181,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       <p>Con la lista completa podrás elegir cuántos grupos formar y repartir los inscritos de forma automática o manual. Se programa una mesa por grupo.</p>
       <div className="mg-actions"><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time||!Number.isSafeInteger(s.size)||s.size<2} onClick={()=>{try{scheduleDays(s);move(2);}catch(e){warn((e as Error).message);}}}>Inscribir {unit} →</button></div></>}
     {step===2&&<><div className="mg-top"><h2>{s.teams.length} {unit} {pair&&s.reserve?.trim()?' · 1 suplente':''}</h2><button onClick={load}>Cargar lista anterior</button></div>
+      {metas}
       <details open={!s.teams.length||!!list}><summary>Añadir varios de una vez</summary>
         <textarea rows={4} aria-label="Lista de nombres" placeholder={pair?'Un nombre por línea o dos nombres separados por /':'Un jugador por línea'} value={list} onChange={e=>{write(e.target.value);choose('');warn('');}}/>
         {odd&&(s.reserve?.trim()?<p>Se incluirá a {s.reserve} en esta tanda para completar las parejas.</p>:<label>{pending.length} personas · Elige un suplente
@@ -185,7 +200,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
         <b>{i+1}</b>
         <label>{pair?'Integrante A':'Jugador'}<input value={t.name} onChange={e=>edit(i,{name:e.target.value})}/></label>
         {pair?<label>Integrante B<input value={t.partner} onChange={e=>edit(i,{partner:e.target.value})}/></label>:
-        <label>Categoría<select value={t.category} onChange={e=>edit(i,{category:e.target.value,goal:e.target.value==='Primera'?20:17})}><option>Primera</option><option>Segunda</option></select></label>}
+        <label>Categoría<select value={t.category} onChange={e=>edit(i,{category:e.target.value,goal:defaultGoal(s,levelFor(s,e.target.value))})}><option>Primera</option><option>Segunda</option></select></label>}
         <label>Meta<input type="number" min="1" value={t.goal||''} onChange={e=>edit(i,{goal:+e.target.value})}/></label>
         <label>Ciudad<input value={t.city} onChange={e=>edit(i,{city:e.target.value})}/></label>
         <button aria-label={'Quitar inscripción '+(i+1)} onClick={()=>change({teams:s.teams.filter((_,j)=>i!==j)})}>×</button>
@@ -194,6 +209,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
         {pair&&s.teams.length>1&&<button onClick={()=>{const a=shuffle(people);change({teams:s.teams.map((t,i)=>({...t,name:a[i*2],partner:a[i*2+1]}))});}}>Mezclar integrantes</button>}</div>
       <div className="mg-actions"><button onClick={()=>move(1)}>Atrás</button>
       <button className="mg-main" onClick={prepare}>Conformar grupos →</button></div></>}
+    {(step===3||step===4&&!dates)&&<details><summary>Meta por categoría</summary>{metas}</details>}
     {step===3&&<details><summary>Editar días de juego</summary><Days value={s} change={change}/></details>}
     {step===3&&<Grupos setup={s} busy={busy} change={change} back={()=>move(2)} preview={draw}/>}
     {step===4&&dates&&<Dias initial={s} games={preview.map(m=>{

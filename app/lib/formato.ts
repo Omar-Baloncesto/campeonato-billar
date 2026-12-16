@@ -20,8 +20,9 @@ export function start(b:Book,s:Setup,id:string){
   if(new Set(names).size!==n)throw Error('Revisa los nombres de las parejas.');
   for(const t of s.teams)integer(t.goal,1,999,'La meta de '+t.name);
   const category=pairs?'Parejas':new Set(s.teams.map(t=>t.category)).size>1?'Mixta':s.teams[0].category;
-  const first=s.teams.find(t=>t.category==='Primera')?.goal||s.teams[0].goal;
-  const second=s.teams.find(t=>t.category==='Segunda')?.goal||first;
+  const first=pairs?s.teams[0].goal:s.teams.find(t=>t.category==='Primera')?.goal??20;
+  const second=pairs?first:s.teams.find(t=>t.category==='Segunda')?.goal??17;
+  const finalGoal=category==='Segunda'?second:first;
   const buckets=bucketsFor(s),totalGroups=buckets.length;
   const assignment:number[]=[];
   buckets.forEach((group,g)=>group.forEach(i=>{assignment[i]=g+1;}));
@@ -37,7 +38,7 @@ export function start(b:Book,s:Setup,id:string){
   b.CONFIGURACION=[['CONFIGURACION DEL TORNEO'],[],['Numero total de jugadores',String(n)],['Jugadores por grupo',String(s.size)],
     ['Categoria',category],['Carambolas primera categoría',String(first)],['Carambolas segunda categoría',String(second)],
     ['Limite de entradas',String(s.limit)],['Tiempo por entrada (segundos)',String(s.seconds)],
-    ['Carambolas - Semifinal',String(first)],['Carambolas - Final',String(first)]];
+    ['Carambolas - Semifinal',String(finalGoal)],['Carambolas - Final',String(finalGoal)]];
   b['Base de Datos']=[[s.title],base[1]];
   b.JUGADORES=[b.JUGADORES[0]];
   b.GRUPOS=[];
