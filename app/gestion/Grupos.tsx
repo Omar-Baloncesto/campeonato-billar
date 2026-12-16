@@ -13,6 +13,7 @@ export default function Grupos({setup:s,busy,change,back,preview}:Props){
   const ids=s.assignment??balanced(n,count);
   const buckets=Array.from({length:count},()=>[] as number[]);
   ids.forEach((group,i)=>{if(group)buckets[group-1].push(i);});
+  const options=[...buckets.map((_,j)=>j+1),0];
   const remaining=ids.filter(v=>!v).length;
   const missing=buckets.findIndex(g=>g.length<2);
   const games=buckets.reduce((total,g)=>total+g.length*(g.length-1)/2,0);
@@ -62,11 +63,18 @@ export default function Grupos({setup:s,busy,change,back,preview}:Props){
       <div className="org-assignments">{s.teams.map((team,i)=>{
         const name=nameOf(team);
         if(!norm(name).includes(norm(search)))return null;
-        return <label key={i}><strong>{i+1}. {name}</strong>
-          <select disabled={busy} value={ids[i]} aria-label={'Grupo de '+name} onChange={e=>{
-            const assignment=[...ids];assignment[i]=+e.target.value;change({assignment});
-          }}><option value={0}>Sin grupo</option>{buckets.map((_,j)=><option key={j} value={j+1}>Grupo {j+1}</option>)}</select>
-        </label>;
+        return <div className="org-assignment" key={i}>
+          <strong>{i+1}. {name}</strong>
+          <div className="org-group-options" role="radiogroup" aria-label={'Grupo de '+name}>
+            {options.map(group=><label key={group}>
+              <input type="radio" name={'grupo-'+i} value={group} checked={ids[i]===group}
+                aria-label={group?'Grupo '+group:'Sin grupo'} disabled={busy} onChange={()=>{
+                  const assignment=[...ids];assignment[i]=group;change({assignment});
+                }}/>
+              <span>{group||'Sin grupo'}</span>
+            </label>)}
+          </div>
+        </div>;
       })}</div>
       {remaining>0?<p role="alert">Asigna los {remaining} inscritos que faltan.</p>:missing>=0&&<p role="alert">El grupo {missing+1} necesita al menos dos {unit}.</p>}
     </>}
