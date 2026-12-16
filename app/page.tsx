@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {connected,rpc} from './lib/torneo-db';
 import { fetchConfig, fetchPlayers, fetchResults, fetchEliminationMatches, fetchGroups } from './lib/sheets';
 import { CITIES } from './lib/constants';
 import { ArrowRight, CalendarDays, ChartNoAxesColumn, ChevronRight, CircleDot, Layers, MapPin, Network, Trophy, UserRound, UsersRound } from 'lucide-react';
@@ -11,12 +12,13 @@ import { shortRoundName } from './lib/rounds';
 export const revalidate = 15;
 
 export default async function Dashboard() {
-  const [config, players, results, elimination, { groups }] = await Promise.all([
+  const [config, players, results, elimination, { groups }, current] = await Promise.all([
     fetchConfig(),
     fetchPlayers(),
     fetchResults(),
     fetchEliminationMatches().catch(() => []),
     fetchGroups().catch(() => ({ groups: [], ranking: [] })),
+    connected?rpc<{title:string;mode:string}>('estado',{}).catch(()=>null):null,
   ]);
 
   /* ---------------- Eliminación: campeón y podio ---------------- */
@@ -79,7 +81,7 @@ export default async function Dashboard() {
 
   const stage = champion
     ? 'Torneo finalizado'
-    : elimination.length > 0
+    : elimination.length > 0 && playedGroup===results.length
       ? `En ${shortRoundName(currentRoundName(elimination, elimRounds))}`
       : playedGroup > 0
         ? 'Fase de grupos'
@@ -87,7 +89,7 @@ export default async function Dashboard() {
 
 
   const stats = [
-    { label: 'Jugadores', value: players.length || config.totalPlayers, icon: UserRound, href: '/jugadores' },
+    { label: current?.mode==='Parejas'?'Parejas':'Jugadores', value: players.length || config.totalPlayers, icon: UserRound, href: '/jugadores' },
     { label: 'Grupos', value: groups.length || config.totalGroups, icon: Layers, href: '/grupos' },
     { label: 'Partidos de grupo', value: playedGroup, total: results.length, icon: CircleDot, href: '/resultados' },
     { label: 'Eliminación', value: elimPlayed, total: elimReal.length, icon: Network, href: '/eliminacion' },
@@ -97,13 +99,14 @@ export default async function Dashboard() {
     <div className="club-wrap dashboard">
       <section className="club-hero">
         <div className="kicker"><span className="status-dot" />{stage}</div>
-        <h1>Campeonato<br/>de billar <span>3 bandas</span></h1>
+        <h1 style={{overflowWrap:'anywhere'}}>{current?.title||'Campeonato de billar'}<br/><span>3 bandas</span></h1>
         <div className="hero-sub">
           <MapPin size={15} /> Club Tennis Cúcuta
-          <span>·</span> Individual {config.category && '· ' + config.category}
+          <span>·</span> {current?.mode||'Individual'} {config.category && config.category!==current?.mode && '· ' + config.category}
         </div>
         <div className="actions">
-          <Link href="/parejas" className="club-btn primary"><UsersRound size={18} />Jugar en parejas</Link>
+          <Link href="/gestion" className="club-btn primary"><UsersRound size={18} />Organizar campeonato</Link>
+          <Link href="/parejas" className="club-btn ghost">Parejas local</Link>
           <Link href="/calendario" className="club-btn ghost"><CalendarDays size={17} />Calendario</Link>
         </div>
       </section>

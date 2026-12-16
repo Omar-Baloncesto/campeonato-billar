@@ -4,6 +4,7 @@ import {useState,useEffect,useRef} from 'react';
 import {sport,sections,column,type Edit} from '../lib/gestion-model';
 import type {State} from '../lib/torneo-db';
 import './gestion.css';
+import Centro from './Centro';
 
 async function call(method='GET',body?:object) {
   const res=await fetch('/api/gestion',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
@@ -29,6 +30,8 @@ function calculated(section:string,index:number,row:string[]){
   }
 }
 export default function Gestion(){
+  const [advanced,advancedMode]=useState(false);
+
   const [state,setState]=useState<State|null>(null);
   const [section,setSection]=useState(Object.keys(sections)[0]);
   const [draft,setDraft]=useState<Edit|null>(null);
@@ -80,8 +83,9 @@ export default function Gestion(){
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
+        <button disabled={busy} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
-        <button onClick={()=>run(async()=>{await call('DELETE');setState(null);setSearch('');setPage(0);})}>Cerrar sesión</button>
+        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
     {error&&!draft&&<p role="alert">{error}</p>}
@@ -93,7 +97,15 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:<div className="mg-layout">
+    </form>:!advanced?<Centro archives={('archives' in state?state.archives:[]) as import('../lib/competencia').Archive[]}
+      book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
+
+      send={async(edit,preview=false)=>{
+        const versions=Object.fromEntries(state.sections.map(t=>[t.name,t.version]));
+        const response=await call('PATCH',{edit,versions,preview});
+        if(!preview)setState(await call());
+        return response.matches||[];
+      }}/>:<div className="mg-layout">
       <aside>{Object.entries(sections).map(([key,tab])=><button key={key} aria-pressed={section===key}
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
       <section>

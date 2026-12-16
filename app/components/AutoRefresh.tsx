@@ -27,8 +27,18 @@ export default function AutoRefresh({ intervalMs = 30_000 }: AutoRefreshProps) {
   const router = useRouter();
 
   useEffect(() => {
-    const refresh = () => {
+    let revision:number|undefined,running=false,active=true;
+    const refresh = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if(running)return;
+      running=true;
+      try{
+        const res=await fetch('/api/campeonato',{cache:'no-store'});
+        if(!res.ok)return;
+        const data=await res.json();
+        if(!active||data.revision!==undefined&&revision===data.revision)return;
+        revision=data.revision;
+      }catch{return;}finally{running=false;}
       router.refresh();
       window.dispatchEvent(new Event(SHEET_REFRESH_EVENT));
     };
@@ -41,6 +51,7 @@ export default function AutoRefresh({ intervalMs = 30_000 }: AutoRefreshProps) {
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
+      active=false;
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };

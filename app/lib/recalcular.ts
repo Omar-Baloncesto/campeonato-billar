@@ -1,4 +1,5 @@
 import {change,numbers,rename,type Book,type Edit} from './gestion-model';
+import {blanks,manual} from './competencia';
 const fmt=(v:number)=>v.toFixed(3).replace('.',',');
 const pct=(v:number)=>(100*v).toFixed(1).replace('.',',')+'%';
 const ratio=(n:string,d:string)=>n!==''&&n!=null&&d!==''&&d!=null?fmt(+d?+n/+d:0):'';
@@ -50,6 +51,19 @@ export function groups(book:Book){
   });
   // Una fase ya jugada conserva el sorteo. Nunca reasignar un marcador a otra persona.
   const bracket=book['Eliminación Simple'].filter(numeric);
+  if(!manual(book)){
+    const ready=results.length>0&&results.every(r=>has(r,3,7));
+    const first=bracket.filter(r=>r[0]==='1');
+    first.forEach((r,i)=>{
+      const a=ready?stats[i]?.name||'BYE':'',b=ready?stats[first.length*2-1-i]?.name||'BYE':first.length*2-i>stats.length?'BYE':'';
+      if((a!==r[2]||b!==r[6])&&(r[4]||r[8]))throw Error('La corrección cambiaría un cruce jugado. Anula primero los resultados afectados desde la última ronda.');
+      r[2]=a;r[6]=b;
+    });
+    book.RankingFinal.length=2;
+    if(ready)stats.forEach((p,i)=>book.RankingFinal.push([...blanks(15),p.name,...blanks(10),String(i+1)]));
+    knockout(book);
+    return;
+  }
   if(!bracket.some(r=>r[4]||r[8]) && stats.length){
     const first=bracket.filter(r=>r[0]==='1');
     first.forEach((r,i)=>{r[2]=stats[i]?.name||'BYE';r[6]=stats[2*first.length-1-i]?.name||'BYE';});

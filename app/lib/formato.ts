@@ -1,0 +1,128 @@
+import type {Book} from './gestion-model';
+import {type Setup,type Result,type Match,unique,validate,integer,nameOf,slot,roundRobin,validateResult,dateText,blanks,manual,time24,toISO} from './competencia';
+import {groups,apply} from './recalcular';
+import {roundNameFor} from './rounds';
+
+export function start(b:Book,s:Setup,id:string){
+  validate(s);
+  const pairs=s.mode==='Parejas',n=s.teams.length;
+  if(!['Individual','Parejas'].includes(s.mode))throw Error('Selecciona la modalidad.');
+  integer(n,2,64,pairs?'El número de parejas':'El número de jugadores');
+  integer(s.size,2,5,'El tamaño de grupo');integer(s.limit,1,999,'El límite de entradas');integer(s.seconds,1,600,'El tiempo por entrada');
+  unique(s.teams.flatMap(e=>pairs?[e.name,e.partner]:[e.name]));
+  if(!pairs&&s.teams.some(e=>e.partner))throw Error('El torneo individual admite un solo jugador por inscripción.');
+  if(s.teams.some(e=>e.name.includes('/')||e.partner.includes('/')||(!pairs&&!['Primera','Segunda'].includes(e.category))))throw Error('Revisa la categoría y los nombres. Escribe cada persona en su propio campo sin barras.');
+  const names=s.teams.map(nameOf);
+  if(new Set(names).size!==n)throw Error('Revisa los nombres de las parejas.');
+  for(const t of s.teams)integer(t.goal,1,999,'La meta de '+t.name);
+  const category=pairs?'Parejas':new Set(s.teams.map(t=>t.category)).size>1?'Mixta':s.teams[0].category;
+  const first=s.teams.find(t=>t.category==='Primera')?.goal||s.teams[0].goal;
+  const second=s.teams.find(t=>t.category==='Segunda')?.goal||first;
+  const totalGroups=Math.min(Math.floor(n/2),Math.max(1,Math.floor(n/s.size),Math.ceil(n/5)));
+  const buckets=Array.from({length:totalGroups},()=>[] as number[]);
+  const base=b['Base de Datos'];
+  b.__torneo=[[id,s.title,s.mode,s.start],...s.teams.map(e=>[e.name,e.partner])];
+  b.CONFIGURACION=[['CONFIGURACION DEL TORNEO'],[],['Numero total de jugadores',String(n)],['Jugadores por grupo',String(s.size)],
+    ['Categoria',category],['Carambolas primera categoría',String(first)],['Carambolas segunda categoría',String(second)],
+    ['Limite de entradas',String(s.limit)],['Tiempo por entrada (segundos)',String(s.seconds)],
+    ['Carambolas - Semifinal',String(first)],['Carambolas - Final',String(first)]];
+  b['Base de Datos']=[[s.title],base[1]];
+  b.JUGADORES=[b.JUGADORES[0]];
+  const groupHeaders=b.GRUPOS[1].slice(0,22);
+  b.GRUPOS=[];
+  for(const [i,t] of s.teams.entries()){
+    const g=i%totalGroups,cat=pairs?'Parejas':t.category;
+    buckets[g].push(i);
+    b['Base de Datos'].push([String(i+1),names[i],cat,t.city,String(t.goal)]);
+    b.JUGADORES.push([String(i+1),names[i],String(g+1),cat,'SI',t.city]);
+  }
+  b.FIXTURE_GRUPOS=[['Grupo','Partido','Jugador A','Meta A','Jugador B','Meta B','Fecha','Hora','Mesa']];
+  b.RESULTADOS=[b.RESULTADOS[0]];
+  b.RankingGrupos=b.RankingGrupos.slice(0,2);
+  const schedule:string[][]=[];
+  let days=0;
+  buckets.forEach((bucket,g)=>{
+    const group=String(g+1),rounds=roundRobin(bucket.length);
+    days=Math.max(days,rounds.length);
+    b.GRUPOS.push(['','GRUPO '+group],[...groupHeaders]);
+    bucket.forEach((index,pos)=>b.GRUPOS.push([String(pos+1),names[index],...blanks(20)]));
+    b.GRUPOS.push([]);
+    let m=0;
+    rounds.forEach((games,day)=>games.forEach(([ai,bi],j)=>{
+      const a=bucket[ai],c=bucket[bi],x=names[a],y=names[c],goalA=String(s.teams[a].goal),goalB=String(s.teams[c].goal);
+      const [date,time]=slot(s,day,j);
+      const number=String(++m);
+      b.FIXTURE_GRUPOS.push([group,number,x,goalA,y,goalB,date,time,group]);
+      b.RESULTADOS.push([group,number,x,'','','',y,'','','','','',goalA,goalB,'','']);
+      schedule.push([date,new Intl.DateTimeFormat('es-CO',{weekday:'long',timeZone:'UTC'}).format(new Date(date.split('/').reverse().join('-'))),time,'Grupo '+group,number,x,goalA,y,goalB]);
+    }));
+  });
+  b.GRUPOS[0]=['','GRUPO 1',...blanks(20),'Clasif','Ranking Jugadores'];
+  b.Calendario=[['CALENDARIO · FASE DE GRUPOS'],[schedule.length+' partidos · '+days+' jornadas'],b.Calendario[2],...schedule.sort((a,c)=>(a[0].split('/').reverse().join('')+a[2]).localeCompare(c[0].split('/').reverse().join('')+c[2]))];
+  const rounds=Math.ceil(Math.log2(n)),header=b['Eliminación Simple'][2];
+  b['Eliminación Simple']=[['ELIMINACIÓN SIMPLE']];
+  for(let r=1;r<=rounds;r++){
+    const count=2**(rounds-r);
+    b['Eliminación Simple'].push([roundNameFor(count,r).toUpperCase()],[...header]);
+    for(let i=0;i<count;i++){
+      const bye=r===1&&i<2**rounds-n;
+      b['Eliminación Simple'].push([String(r),String(i+1),'','','','','','','','','','','',...(bye?['','']:slot(s,days+r-1,Math.floor((i-(r===1?2**rounds-n:0))/totalGroups)))]);
+    }
+  }
+  b.RankingFinal=b.RankingFinal.slice(0,2);b.RankingFinal[0][27]=String(rounds);b.RankingFinal[1][27]='';
+  groups(b);
+}
+export function matches(b:Book):Match[]{
+  const out:Match[]=[];
+  const elimination=b['Eliminación Simple'],max=Math.max(1,...elimination.map(r=>+r[0]||0));
+  const fixtures=new Map(b.FIXTURE_GRUPOS.map(r=>[r[0]+'-'+r[1],r]));
+  for(const [stage,rows] of [['Grupos',b.RESULTADOS],['Eliminación',elimination]] as const){
+    const group=stage==='Grupos';
+    rows.forEach((r,index)=>{
+      if(!Number(r[0])||r[2]==='BYE'||r[6]==='BYE')return;
+      const f=fixtures.get(r[0]+'-'+r[1]);
+      const scores=[r[group?3:4]||'',r[group?7:8]||''];
+      out.push({stage,index,label:(group?'Grupo '+r[0]:roundNameFor(2**(max-Number(r[0])),+r[0]))+' · '+r[1],
+        home:r[2],away:r[6],scores,goals:group?r.slice(12,14):r.slice(11,13),
+        points:[[scores[0],r[group?4:3]||''],[scores[1],r[group?8:7]||'']],
+        date:(group?f?.[6]:r[13])||'',time:(group?f?.[7]:r[14])||'',
+        done:scores.every(Boolean),blocked:!r[2]||!r[6],absent:group&&r[11]==='SI'?(r[3]==='1'?'B':r[7]==='1'?'A':'AB'):''});
+    });
+  }
+  return out;
+}
+export function result(b:Book,x:Result){
+  validateResult(x,2);
+  const match=matches(b).find(m=>m.index===x.index&&m.stage===x.stage);
+  if(!match)throw Error('No se encontró el partido.');
+  const group=x.stage==='Grupos',section=group?'RESULTADOS':'Eliminación Simple';
+  const row=[...b[section][x.index]];
+  const [a,c]=x.clear?[['',''],['','']]:x.points;
+  const played=!!(a[0]||a[1]||c[0]||c[1]||x.absent);
+  if(match.blocked&&played)throw Error('Antes deben definirse los participantes.');
+  if(!x.clear&&match.done&&!played)throw Error('Usa Anular marcador para retirar el resultado.');
+  if(!x.clear&&!x.absent&&played&&(!a[0]||!c[0]||!+a[1]||!+c[1]))throw Error('Indica carambolas y entradas de los dos participantes.');
+  const date=dateText(x.date);
+  if(!group&&played&&!x.clear&&+a[0]*(+row[12]||1)===+c[0]*(+row[11]||1)&&+a[0]*+c[1]===+c[0]*+a[1])throw Error('El partido está empatado. Completa el desempate para avanzar.');
+  if(group){
+    if(!['','A','B','AB'].includes(x.absent))throw Error('Ausencia no válida.');
+    const f=b.FIXTURE_GRUPOS.findIndex(r=>r[0]===row[0]&&r[1]===row[1]);
+    if(f>=1&&(x.date!==toISO(match.date)||x.time!==time24(match.time))){
+      const fixture=[...b.FIXTURE_GRUPOS[f]];
+      fixture[6]=date;fixture[7]=x.time;
+      apply(b,{section:'FIXTURE_GRUPOS',index:f,row:fixture});
+    }
+    row[3]=a[0];row[4]=a[1];row[7]=c[0];row[8]=c[1];row[11]=x.clear?'':x.absent;
+  }else{
+    row[3]=a[1];row[4]=a[0];row[7]=c[1];row[8]=c[0];
+    if(x.date!==toISO(match.date))row[13]=date;
+    if(x.time!==time24(match.time))row[14]=x.time;
+  }
+  apply(b,{section,index:x.index,row});
+}
+export function champion(b:Book){return b['Eliminación Simple'].filter(r=>Number(r[0])>0).at(-1)?.[10]||'';}
+export function podium(b:Book){return (b.RankingFinal[2]?.[1]?b.RankingFinal:b.RankingGrupos).slice(2).filter(r=>r[1]).map(r=>[r[1],b.RankingFinal[2]?.[1]?r[3]:r[5]+' pts']);}
+export function sync(b:Book){
+  if(manual(b))return;
+  if(b.RESULTADOS.slice(1).some(r=>r[10]==='SIN JUGAR')&&b['Eliminación Simple'].some(r=>Number(r[0])&&(r[4]||r[8])))throw Error('Anula primero los resultados de eliminación que dependen de este partido.');
+}

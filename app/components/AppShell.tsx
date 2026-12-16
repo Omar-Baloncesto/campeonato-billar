@@ -27,7 +27,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       />
       {children}
       <ScrollToTop />
-      {pathname !== '/parejas' && <AutoRefresh />}
+      {pathname !== '/parejas' && pathname !== '/gestion' && <AutoRefresh intervalMs={12000} />}
     </ThemeProvider>
   );
 }
