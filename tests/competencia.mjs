@@ -493,3 +493,32 @@ for(const mode of ['Individual','Parejas']){
     assert.ok(champion(b));
   });
 }
+
+const {bracketEntry}=require('../app/lib/pases.ts');
+test('Eliminación · 42 inscritos, 4 bajas, 26 BYE y 6 partidos de primera ronda',()=>{
+  const ranking=Array.from({length:42},(_,i)=>({player:'Jugador '+(i+1),group:1+i%11,reason:i>=38?'W.O. general':''}));
+  const first=Array.from({length:32},(_,i)=>({round:1,match:i+1,playerA:ranking[i].player,playerB:i<26?'BYE':ranking[63-i].player}));
+  const entry=bracketEntry([...first,{round:2,match:1,playerA:'Jugador 1',playerB:'BYE'}],ranking);
+  assert.equal(entry.size,64);
+  assert.equal(entry.qualified,38);
+  assert.equal(entry.openingMatches,6);
+  assert.equal(entry.byes.length,26);
+  assert.deepEqual(entry.eliminated,ranking.slice(38));
+  assert.deepEqual(entry.byes.map(p=>p.name),ranking.slice(0,26).map(p=>p.player));
+});
+test('Eliminación · distingue pases reales, plazas pendientes, bajas y vacantes dobles',()=>{
+  const ranking=[{player:'Una / Dos',group:1},{player:'Tres / Cuatro',group:1,reason:'Sin partida jugada'}];
+  const pending={round:1,match:1,playerA:'',playerB:'BYE'};
+  const before=bracketEntry([pending],ranking);
+  assert.equal(before.ready,false);
+  assert.equal(before.byes.length,0);
+  assert.deepEqual(before.eliminated,ranking.slice(1));
+  const entry=bracketEntry([{...pending,playerA:'BYE'},{...pending,match:2,playerA:'BYE',playerB:ranking[0].player}],ranking);
+  assert.equal(entry.ready,true);
+  assert.equal(entry.qualified,1);
+  assert.deepEqual(entry.byes,[{name:ranking[0].player,match:2}]);
+  assert.deepEqual(entry.eliminated,ranking.slice(1));
+  const locked=bracketEntry([{...pending,playerA:ranking[0].player,playerB:ranking[1].player}],ranking);
+  assert.equal(locked.eliminated.length,0);
+  assert.equal(locked.byes.length,0);
+});

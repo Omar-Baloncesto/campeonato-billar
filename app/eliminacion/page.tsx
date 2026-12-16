@@ -1,4 +1,5 @@
-import { fetchEliminationMatches, fetchConfig } from '../lib/sheets';
+import { fetchEliminationMatches, fetchConfig, fetchRankingGroups } from '../lib/sheets';
+import { bracketEntry } from '../lib/pases';
 import EliminacionClient from './EliminacionClient';
 
 // ISR: la página se regenera cada 15 s como mucho, y al instante
@@ -6,6 +7,6 @@ import EliminacionClient from './EliminacionClient';
 export const revalidate = 15;
 
 export default async function EliminacionPage() {
-  const [matches, config] = await Promise.all([fetchEliminationMatches(), fetchConfig()]);
-  return <EliminacionClient matches={matches} config={config} />;
+  const [matches, config, ranking] = await Promise.all([fetchEliminationMatches(), fetchConfig(), fetchRankingGroups()]);
+  return <EliminacionClient matches={matches} config={config} entry={bracketEntry(matches, ranking)} />;
 }

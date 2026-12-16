@@ -7,6 +7,7 @@ import EmptyState from '../components/EmptyState';
 import StatCard from '../components/StatCard';
 import { shortRoundName } from '../lib/rounds';
 import { fmtInt, fmtAvg, fmtPct, EMPTY } from '../lib/format';
+import type { BracketEntry } from '../lib/pases';
 import type { EliminationMatch, TournamentConfig } from '../data/types';
 
 /* ------------------------------------------------------------------ */
@@ -133,13 +134,32 @@ function MatchBox({ match, showPct }: { match: EliminationMatch; showPct: boolea
 /*  Panel de BYEs                                                      */
 /* ------------------------------------------------------------------ */
 
-function ByePanel({ byes, totalPlayers }: { byes: EliminationMatch[]; totalPlayers: number }) {
-  if (byes.length === 0) return null;
-  const nextRound = byes[0].round + 1;
-  const play = totalPlayers - byes.length;
-
+function EliminatedPanel({ eliminated }: Pick<BracketEntry, 'eliminated'>) {
+  if (!eliminated.length) return null;
   return (
-    <div className="rounded-xl border border-emerald-500/20 overflow-hidden mb-6" style={{ background: 'rgba(16,185,129,0.04)' }}>
+    <section aria-label="Eliminados en grupos" className="rounded-xl border border-rose-500/30 bg-rose-500/5 overflow-hidden mb-4">
+      <div className="flex items-center gap-2 flex-wrap px-4 py-3 border-b border-rose-500/20 bg-rose-500/10">
+        <span className="rounded bg-rose-700 text-white text-[10px] font-bold px-2 py-0.5">FUERA</span>
+        <h3 className="text-sm font-bold text-text-primary">Eliminados en grupos · {eliminated.length}</h3>
+        <span className="text-xs text-text-muted sm:ml-auto">Sin plaza en el cuadro de eliminación</span>
+      </div>
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 p-3">
+        {eliminated.map(p => (
+          <li key={p.player} className="rounded-lg border border-rose-500/20 px-3 py-2 [overflow-wrap:anywhere]">
+            <div className="text-sm font-semibold text-text-primary">{p.player}</div>
+            <div className="text-xs text-text-muted mt-1">{p.group ? 'Grupo ' + p.group + ' · ' : ''}{p.reason}</div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ByePanel({ entry }: { entry: BracketEntry }) {
+  const { byes, size, qualified, openingMatches } = entry;
+  if (!byes.length) return null;
+  return (
+    <section aria-label="Clasificados con BYE" className="rounded-xl border border-emerald-500/20 overflow-hidden mb-6" style={{ background: 'rgba(16,185,129,0.04)' }}>
       <div
         className="px-4 py-3 border-b border-emerald-500/15 flex items-center justify-between gap-3 flex-wrap"
         style={{ background: 'rgba(16,185,129,0.06)' }}
@@ -147,11 +167,11 @@ function ByePanel({ byes, totalPlayers }: { byes: EliminationMatch[]; totalPlaye
         <div className="flex items-center gap-2">
           <span className="text-[8px] font-black bg-emerald-500/30 text-emerald-400 px-2 py-0.5 rounded tracking-wider">BYE</span>
           <h3 className="text-sm font-bold text-text-primary">
-            {byes.length} jugadores pasan directo a la ronda {nextRound}
+            Clasificados con BYE · {byes.length}
           </h3>
         </div>
         <span className="text-[10px] text-text-muted">
-          Los {byes.length} mejores de la fase de grupos
+          Pase directo a la segunda ronda
         </span>
       </div>
       <div className="p-3">
@@ -163,17 +183,15 @@ function ByePanel({ byes, totalPlayers }: { byes: EliminationMatch[]; totalPlaye
               style={{ background: 'rgba(16,185,129,0.05)' }}
             >
               <span className="text-[10px] font-mono text-emerald-400/60 w-5 shrink-0">#{m.match}</span>
-              <span className="text-xs text-text-primary font-semibold truncate">{m.playerA}</span>
+              <span className="text-xs text-text-primary font-semibold [overflow-wrap:anywhere]">{m.name}</span>
             </div>
           ))}
         </div>
-        <p className="text-[10px] text-text-muted/60 mt-3 px-1 leading-relaxed">
-          El cuadro tiene {byes.length + play} posiciones y hay {totalPlayers} jugadores, así que
-          sobran {byes.length} plazas. Se las llevan los mejor clasificados de grupos: entran
-          directamente en la ronda siguiente. Los otros {play} juegan la primera ronda.
+        <p className="text-xs text-text-muted mt-3 px-1 leading-relaxed">
+          Cuadro de {size} plazas · {qualified} clasificados · {byes.length} con pase directo · {openingMatches * 2} en primera ronda ({openingMatches} {openingMatches === 1 ? 'partido' : 'partidos'}).
         </p>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -218,7 +236,9 @@ function Podium({ matches, maxRound }: { matches: EliminationMatch[]; maxRound: 
 export default function EliminacionClient({
   matches,
   config,
+  entry,
 }: {
+  entry: BracketEntry;
   matches: EliminationMatch[];
   config: TournamentConfig;
 }) {
@@ -237,17 +257,11 @@ export default function EliminacionClient({
   }, [matches]);
 
   const maxRound = rounds.length ? rounds[rounds.length - 1] : 0;
-  const firstRound = rounds.length ? rounds[0] : 0;
-
-  const byes = useMemo(
-    () => matches.filter(m => m.round === firstRound && m.isBye).sort((a, b) => a.match - b.match),
-    [matches, firstRound],
-  );
+  const { eliminated, byes, qualified, ready, size: bracketSize } = entry;
+  const pairs = config.category === 'Parejas';
 
   const realMatches = matches.filter(m => !m.isBye);
   const playedMatches = realMatches.filter(m => m.status === 'played'||m.status==='walkover').length;
-  const bracketSize = rounds.length ? matches.filter(m => m.round === firstRound).length * 2 : 0;
-  const totalPlayers = bracketSize - byes.length;
 
   const champion = matches.find(m => m.round === maxRound)?.winner || '';
 
@@ -266,6 +280,7 @@ export default function EliminacionClient({
           <h2 className="text-xl md:text-2xl font-black tracking-wider uppercase gradient-text mb-6">
             Eliminación Directa
           </h2>
+          <EliminatedPanel eliminated={eliminated} />
           <EmptyState message="El cuadro de eliminación todavía no está disponible." />
         </div>
       </div>
@@ -281,7 +296,7 @@ export default function EliminacionClient({
               Eliminación Directa
             </h2>
             <p className="text-sm text-text-muted mt-1">
-              Cuadro de {bracketSize} · {totalPlayers} jugadores · {rounds.length} rondas ·{' '}
+              Cuadro de {bracketSize} plazas · {rounds.length} {rounds.length === 1 ? 'ronda' : 'rondas'} ·{' '}
               {playedMatches} de {realMatches.length} partidos resueltos
             </p>
           </div>
@@ -292,10 +307,11 @@ export default function EliminacionClient({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
-          <StatCard label="Rondas" value={rounds.length} />
-          <StatCard label="Partidos" value={`${playedMatches}/${realMatches.length}`} />
-          <StatCard label="BYE" value={byes.length} hint={`cuadro de ${bracketSize}`} />
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-6">
+          <StatCard label={pairs ? 'Parejas inscritas' : 'Inscritos'} value={config.totalPlayers} />
+          <StatCard label="Eliminados en grupos" value={eliminated.length} />
+          <StatCard label="Clasificados al cuadro" value={ready ? qualified : 'Por definir'} />
+          <StatCard label="Pase directo (BYE)" value={ready ? byes.length : 'Por definir'} hint={ready ? 'Incluidos en los clasificados' : undefined} />
           {champion ? (
             <StatCard label="Campeón" value={champion} accent />
           ) : (
@@ -309,9 +325,11 @@ export default function EliminacionClient({
 
         <Podium matches={matches} maxRound={maxRound} />
 
+        <EliminatedPanel eliminated={eliminated} />
+        {ready && <ByePanel entry={entry} />}
+
         {viewMode === 'lista' && (
           <>
-            <ByePanel byes={byes} totalPlayers={totalPlayers} />
 
             <div className="mb-6">
               <FilterPills items={roundItems} active={roundFilter} onChange={setRoundFilter} />
