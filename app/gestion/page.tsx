@@ -5,10 +5,15 @@ import {useRouter} from 'next/navigation';
 import {sport,sections,column,type Edit} from '../lib/gestion-model';
 import type {State} from '../lib/torneo-db';
 import './gestion.css';
-import {categories,type Category,type Archive} from '../lib/competencia';
+import {categories,type Category,type Archive,type DraftState} from '../lib/competencia';
+import {lastCategory,remember,pendingDraft,settleDraft} from './borrador';
 import Centro from './Centro';
 
 async function call(method='GET',body?:object,category?:Category) {
+  if(method==='GET'){
+    category??=lastCategory();
+    if(category)await settleDraft(category);
+  }
   const res=await fetch('/api/gestion'+(category?'?categoria='+category:''),{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
     body:body?JSON.stringify(body):undefined});
   const data=await res.json().catch(()=>{throw Error('No se recibió el calendario completo. Prueba con más grupos o comprueba la conexión.');});
@@ -36,7 +41,7 @@ export default function Gestion(){
   const [history,showHistory]=useState(false);
   const [advanced,advancedMode]=useState(false);
 
-  const [state,setState]=useState<State|null>(null);
+  const [state,setState]=useState<(State&{draft:DraftState})|null>(null);
   const [section,setSection]=useState(Object.keys(sections)[0]);
   const [draft,setDraft]=useState<Edit|null>(null);
   const [search,setSearch]=useState('');
@@ -58,6 +63,7 @@ export default function Gestion(){
   async function load(c:Category,archived=false){
     const next=await call('GET',undefined,c);
     setState(next);showHistory(archived);advancedMode(false);setSearch('');setPage(0);
+    if(!archived)remember(c);
     if(!archived&&next.id)document.cookie='categoria='+c+'; Path=/; SameSite=Lax; Max-Age=31536000';
     if(!archived)router.refresh();
   }
@@ -122,7 +128,7 @@ export default function Gestion(){
     </div>
     {state&&<nav aria-label="Categorías y torneos" className="mg-categories">
       {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={busy} aria-pressed={!history&&c===state.category}
-        onClick={()=>run(()=>load(c))}>{categories[c]}<span>{state.active[c]?'Publicado':'+ Crear'}</span></button>)}
+        onClick={()=>run(()=>load(c))}>{categories[c]}<span>{state.draft.filled.includes(c)||pendingDraft(c)?(state.active[c]?'Publicado y borrador':'Borrador'):state.active[c]?'Publicado':'+ Crear'}</span></button>)}
       <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>Torneos guardados<span>Historial y papelera</span></button>
     </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
@@ -143,7 +149,7 @@ export default function Gestion(){
       </section><details className="org-card"><summary>Papelera · {state.archives.filter(a=>a.trash).length}</summary>
         {state.archives.filter(a=>a.trash).map(a=><div className="mg-top org-line" key={a.id}>
           <b>{a.title} · {categories[a.category]}</b><button disabled={busy} onClick={()=>manage('undo',a)}>Recuperar</button></div>)}
-      </details></div>:!advanced?<Centro key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
+      </details></div>:!advanced?<Centro draft={state.draft} key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
       archive={()=>manage('archive')} history={()=>run(()=>load(state.category,true))}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
 

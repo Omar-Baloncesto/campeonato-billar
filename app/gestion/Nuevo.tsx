@@ -1,8 +1,11 @@
 'use client';
-import {useState} from 'react';
+import {useState,useLayoutEffect,useEffect,useSyncExternalStore} from 'react';
 import type {Book} from '../lib/gestion-model';
 import {type Setup,type Match,type Entry,type Category,categories,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
 import {balanced,bucketsFor,suggested} from '../lib/distribucion';
+import {matches,start} from '../lib/formato';
+import type {DraftStore} from './borrador';
+import Dias,{Days} from './Dias';
 import {scheduleDays} from '../lib/horarios';
 import Grupos from './Grupos';
 
@@ -17,18 +20,56 @@ function shuffle(values:string[]){
   return arr;
 }
 const up=()=>window.scrollTo({top:0,behavior:'smooth'});
-export default function Nuevo({book,category,empty,send,close,history}:{book:Book;category:Category;empty:boolean;send:Send;close:()=>void;history:()=>void}){
+export default function Nuevo({store,discarded,book,category,empty,send,close,history}:{store:DraftStore;discarded:()=>void;book:Book;category:Category;empty:boolean;send:Send;close:()=>void;history:()=>void}){
   function entry(name='',partner=''):Entry{
     return {name,partner,goal:category==='segunda'?17:20,category:category==='segunda'?'Segunda':'Primera',players:'',city:'',color:''};
   }
-  const [s,set]=useState<Setup>(()=>({mode:category==='parejas'?'Parejas':'Individual',title:'',end:new Date(Date.now()-18000000+13*86400000).toISOString().slice(0,10),until:'22:00',weekdays:[1,2,3,4,5,6,0],start:new Date(Date.now()-18000000).toISOString().slice(0,10),
+  const [initial]=useState(store.data);
+  const [s,set]=useState<Setup>(()=>initial?.setup??({mode:category==='parejas'?'Parejas':'Individual',title:'',end:new Date(Date.now()-18000000+13*86400000).toISOString().slice(0,10),until:'22:00',weekdays:[1,2,3,4,5,6,0],start:new Date(Date.now()-18000000).toISOString().slice(0,10),
     time:'17:00',size:4,legs:1,days:1,duration:60,seconds:40,limit:30,teams:[],reserve:''}));
-  const [step,go]=useState(1);
-  const [list,write]=useState(''),[pick,choose]=useState('');
+  function build(setup:Setup){
+    const copy=structuredClone(book);
+    start(copy,{...setup,overrides:undefined},'borrador');
+    return matches(copy);
+  }
+  const [restored]=useState(()=>{
+    if(initial?.step===4)try{return build(s);}catch{return [];}
+    return [];
+  });
+  const [step,go]=useState(initial?.step===4&&!restored.length?3:initial?.step||1);
+  const [list,write]=useState(initial?.list||''),[pick,choose]=useState(initial?.pick||'');
   const [busy,wait]=useState(false);
   const [error,warn]=useState('');
-  const [preview,show]=useState<Match[]>([]);
-  const [auto,automatic]=useState(true);
+  const [preview,show]=useState<Match[]>(restored);
+  const [auto,automatic]=useState(initial?.auto??true);
+  const [dates,editDates]=useState(false);
+  const [defaults]=useState(s);
+  const saved=useSyncExternalStore(store.subscribe,store.snapshot,()=> '');
+  useLayoutEffect(()=>{
+    if(defaults===s&&list===(initial?.list||'')&&pick===(initial?.pick||'')&&
+      step===(initial?.step||1)&&auto===(initial?.auto??true)&&store.data===initial)return;
+    store.change({setup:s,step,list,pick,auto});
+  },[store,initial,defaults,s,step,list,pick,auto]);
+  useEffect(()=>{
+    store.sync();
+    window.addEventListener('pagehide',store.sync);
+    window.addEventListener('online',store.sync);
+    return ()=>{
+      window.removeEventListener('pagehide',store.sync);
+      window.removeEventListener('online',store.sync);
+      store.sync();
+    };
+  },[store]);
+  async function resolve(local:boolean){
+    wait(true);
+    try{await store.resolve(local);warn('');}catch(e){warn((e as Error).message);}finally{wait(false);}
+  }
+  async function discard(){
+    if(!confirm('¿Descartar este borrador y sus grupos? Los torneos publicados quedan intactos.'))return;
+    wait(true);
+    try{store.change(null);await store.flush();discarded();}
+    catch(e){warn((e as Error).message);}finally{wait(false);}
+  }
   const pair=s.mode==='Parejas',unit=pair?'parejas':'jugadores';
   const people=s.teams.flatMap(t=>pair?[t.name,t.partner]:[t.name]);
   const pending=list.split(pair?/[\n/]/:/\n/).map(v=>v.trim()).filter(Boolean);
@@ -97,31 +138,32 @@ export default function Nuevo({book,category,empty,send,close,history}:{book:Boo
     try{
       const assignment=random||!s.assignment?balanced(s.teams.length,s.groupCount!,random):s.assignment;
       const setup={...s,assignment,overrides:publish?s.overrides:undefined};
-      const games=await send({action:'new',setup},!publish);
+      if(!publish){
+        set(setup);
+        automatic(random||!s.assignment);
+      }
+      const draftRevision=publish?await store.flush():undefined;
+      const games=await send({action:'new',setup,draftRevision},!publish);
       if(publish){close();up();return;}
-      automatic(random||!s.assignment);
-      set(setup);show(games);move(4);
+      show(games);move(4);
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  const fields:[keyof Pick<Setup,'duration'|'seconds'|'limit'>,string][]=[['duration','Minutos por partido'],['limit','Límite de entradas'],['seconds','Segundos por entrada']];
+  const fields:[keyof Pick<Setup,'seconds'|'limit'>,string][]=[['limit','Límite de entradas'],['seconds','Segundos por entrada']];
   return <div className="org-card org-wizard">
     <div className="mg-top"><small>{categories[category]} · Nuevo campeonato · {step} de 4</small>
-      <button disabled={busy} onClick={()=>{if((!s.title&&!s.teams.length&&!list&&!s.reserve)||confirm('¿Salir y descartar este borrador?')){if(empty)history();else close();}}}>{empty?'Ver guardados':'Cancelar'}</button></div>
+      <div className="mg-actions">
+        {saved&&!store.conflict&&<button disabled={busy} className="mg-delete" onClick={discard}>Descartar borrador</button>}
+        <button disabled={busy} onClick={()=>{store.sync();if(empty)history();else close();}}>{empty?'Ver guardados':'Volver al torneo'}</button>
+      </div></div>
+    {saved&&<div className="mg-top"><span role="status">{saved}</span>
+      {store.conflict?<div className="mg-actions"><button disabled={busy} onClick={()=>resolve(false)}>Abrir versión de Supabase</button><button disabled={busy} onClick={()=>resolve(true)}>Conservar mis cambios</button></div>:store.hasPending()&&<button disabled={busy} onClick={store.sync}>Guardar ahora</button>}</div>}
     {step===1&&<><h2>Configura el torneo</h2>
       <label>Nombre del campeonato<input maxLength={90} value={s.title} placeholder="Ej. Copa de verano" onChange={e=>change({title:e.target.value})}/></label>
+      <Days value={s} change={change}/>
       <div className="org-grid">
-        <label>Desde<input type="date" value={s.start} onChange={e=>change({start:e.target.value,end:(s.end||'')<e.target.value?e.target.value:s.end})}/></label>
-        <label>Hasta<input type="date" min={s.start} value={s.end} onChange={e=>change({end:e.target.value})}/></label>
-        <label>Hora de inicio<input type="time" value={s.time} onChange={e=>change({time:e.target.value})}/></label>
-        <label>Hora de cierre<input type="time" value={s.until} onChange={e=>change({until:e.target.value})}/></label>
         {fields.map(([k,label])=><label key={k}>{label}<input type="number" min="1" value={s[k]||''} onChange={e=>change({[k]:+e.target.value})}/></label>)}
         <label>{pair?'Parejas':'Jugadores'} por grupo (aprox.)<input type="number" min="2" value={s.size||''} onChange={e=>change({size:+e.target.value})}/></label>
       </div>
-      <fieldset><legend>Días de juego</legend><div className="org-week">
-        {['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map((label,i)=>{
-          const d=(i+1)%7,days=s.weekdays||[],on=days.includes(d);
-          return <button key={d} aria-pressed={on} onClick={()=>change({weekdays:on?days.filter(v=>v!==d):[...days,d]})}>{label}</button>;
-        })}</div></fieldset>
       <p>Con la lista completa podrás elegir cuántos grupos formar y repartir los inscritos de forma automática o manual. Se programa una mesa por grupo.</p>
       <div className="mg-actions"><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time||!Number.isSafeInteger(s.size)||s.size<2} onClick={()=>{try{scheduleDays(s);move(2);}catch(e){warn((e as Error).message);}}}>Inscribir {unit} →</button></div></>}
     {step===2&&<><div className="mg-top"><h2>{s.teams.length} {unit} {pair&&s.reserve?.trim()?' · 1 suplente':''}</h2><button onClick={load}>Cargar lista anterior</button></div>
@@ -152,12 +194,20 @@ export default function Nuevo({book,category,empty,send,close,history}:{book:Boo
         {pair&&s.teams.length>1&&<button onClick={()=>{const a=shuffle(people);change({teams:s.teams.map((t,i)=>({...t,name:a[i*2],partner:a[i*2+1]}))});}}>Mezclar integrantes</button>}</div>
       <div className="mg-actions"><button onClick={()=>move(1)}>Atrás</button>
       <button className="mg-main" onClick={prepare}>Conformar grupos →</button></div></>}
+    {step===3&&<details><summary>Editar días de juego</summary><Days value={s} change={change}/></details>}
     {step===3&&<Grupos setup={s} busy={busy} change={change} back={()=>move(2)} preview={draw}/>}
-    {step===4&&<><h2>{s.title} · Vista previa</h2>
+    {step===4&&dates&&<Dias initial={s} games={preview.map(m=>{
+      const override=s.overrides?.[m.stage+m.index];
+      return override?{...m,time:override.time,date:override.date.split('-').reverse().join('/')}:m;
+    })} close={()=>editDates(false)}
+      preview={async hours=>build({...s,...hours})}
+      apply={async(hours,games)=>{set({...s,...hours,overrides:undefined});show(games);warn('');}}/>}
+    {step===4&&!dates&&<><h2>{s.title} · Vista previa</h2>
       <p>{s.teams.length} {unit} · {s.groupCount} grupos · {preview.length} partidos en total. El campeonato actual sigue publicado hasta que confirmes.</p>
       {s.reserve&&<b>Suplente · {s.reserve}</b>}
       <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} className="org-box"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>)}</div>)}</div>
-      <div className="mg-actions"><button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button>
+      <div className="mg-actions"><button disabled={busy} onClick={()=>{editDates(true);up();}}>Editar días de juego</button>
+        <button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button>
         <button disabled={busy} onClick={()=>move(3)}>Ajustar grupos</button>
         {auto&&<button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>}
       </div>

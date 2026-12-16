@@ -346,3 +346,47 @@ test('Resultados sin empate no piden series y el promedio prima sobre la diferen
   assert.equal(r.groupOrder,1);assert.equal(r.average,1);
   assert.equal(r.tie,'');
 });
+
+const {replan,settings}=require('../app/lib/reprogramar.ts');
+const {scheduleDays}=require('../app/lib/horarios.ts');
+
+for(const mode of ['Individual','Parejas']){
+  test(mode+' · editar días, excepciones y fechas sin tocar grupos, resultados ni cuadro',()=>{
+    const b=blank(),s={...setup(8,2,mode),end:'2027-01-31',weekdays:[1,2,3,4,5,6,0],until:'22:00'};
+    start(b,s,'calendar');normalizeRows(b);
+    const [first,second]=matches(b);
+    score(b,first);score(b,second,'AB');
+    const before=structuredClone(b);
+    const hours={...settings(b),weekdays:[1,3,5],include:['2027-01-10'],exclude:['2027-01-08']};
+    assert(!scheduleDays(hours).includes('08/01/2027'));
+    assert(scheduleDays(hours).includes('10/01/2027'));
+    replan(b,hours);
+    assert.deepEqual(settings(b),hours);
+    for(const k of ['GRUPOS','RESULTADOS','JUGADORES','RankingGrupos','RankingFinal'])assert.deepEqual(b[k],before[k]);
+    assert.deepEqual(matches(b).filter(m=>m.done),matches(before).filter(m=>m.done));
+    assert.deepEqual(b['Eliminación Simple'].map(r=>r.slice(0,13)),before['Eliminación Simple'].map(r=>r.slice(0,13)));
+    const pending=matches(b).filter(m=>!m.done);
+    assert(pending.every(m=>scheduleDays(hours).includes(m.date)));
+    for(const f of b.FIXTURE_GRUPOS.slice(1)){
+      const row=b.Calendario.find(r=>r[3]==='Grupo '+f[0]&&r[4]===f[1]);
+      assert.equal(row[0],f[6]);assert.equal(row[2],f[7]);
+    }
+    const unchanged=structuredClone(b);
+    assert.throws(()=>replan(b,{...hours,end:hours.start,exclude:[],include:[]}),/turnos/);
+    assert.deepEqual(b,unchanged);
+  });
+}
+test('Reprogramación en eliminación respeta el último partido, su duración y los W.O.',()=>{
+  const b=blank();
+  start(b,{...setup(8,2),end:'2027-01-07',weekdays:[0,1,2,3,4,5,6],until:'22:00'},'ko');
+  normalizeRows(b);
+  for(const m of matches(b).filter(m=>m.stage==='Grupos'))score(b,m);
+  const next=matches(b).find(m=>m.stage==='Eliminación'&&!m.blocked);
+  score(b,next,'A');
+  const before=structuredClone(b),closed=matches(b).filter(m=>m.done);
+  replan(b,{...settings(b),end:'2027-01-21',weekdays:[1,2,3]});
+  assert.deepEqual(matches(b).filter(m=>m.done),closed);
+  assert.deepEqual(b.RankingFinal,before.RankingFinal);
+  const finish=Math.max(...closed.map(m=>Date.parse(toISO(m.date)+'T'+m.time+'Z')+3600000));
+  assert(matches(b).filter(m=>!m.done).every(m=>Date.parse(toISO(m.date)+'T'+m.time+'Z')>=finish));
+});

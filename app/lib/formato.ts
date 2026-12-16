@@ -33,7 +33,7 @@ export function start(b:Book,s:Setup,id:string){
   const groupHeaders=headers(slots);
   const weekday=new Intl.DateTimeFormat('es-CO',{weekday:'long',timeZone:'UTC'});
   const base=b['Base de Datos'];
-  b.__torneo=[[id,s.title,s.mode,s.start,reserve,...(planned?[s.end!,s.until!,s.weekdays!.join(','),s.time,String(s.duration)]:[])],...s.teams.map(e=>[e.name,e.partner])];
+  b.__torneo=[[id,s.title,s.mode,s.start,reserve,...(planned?[s.end!,s.until!,s.weekdays!.join(','),s.time,String(s.duration),(s.include||[]).join(','),(s.exclude||[]).join(',')]:[])],...s.teams.map(e=>[e.name,e.partner])];
   b.CONFIGURACION=[['CONFIGURACION DEL TORNEO'],[],['Numero total de jugadores',String(n)],['Jugadores por grupo',String(s.size)],
     ['Categoria',category],['Carambolas primera categoría',String(first)],['Carambolas segunda categoría',String(second)],
     ['Limite de entradas',String(s.limit)],['Tiempo por entrada (segundos)',String(s.seconds)],

@@ -3,16 +3,22 @@ import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
 import {tournamentAverage,groupAverage,excluded} from '../lib/wo';
 import {fmtAvg} from '../lib/format';
-import {titleOf,norm,toISO,time24,type Match,type Result,type Category,categories} from '../lib/competencia';
+import {titleOf,norm,toISO,time24,type Match,type Result,type Category,type DraftState,categories} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
+import Dias from './Dias';
+import {settings} from '../lib/reprogramar';
+import {draftStore} from './borrador';
 import Nuevo,{type Send} from './Nuevo';
 import './centro.css';
 
 const pool=String(sport)==='billar';
 const id=(m:Match)=>m.stage+m.index;
-type Props={book:Book;category:Category;empty:boolean;archive:()=>void;history:()=>void;send:Send;planilla?:(id:string)=>void};
-export default function Centro({book,category,empty,archive,history,send,planilla}:Props){
-  const [create,toggle]=useState(false);
+type Props={draft:DraftState;book:Book;category:Category;empty:boolean;archive:()=>void;history:()=>void;send:Send;planilla?:(id:string)=>void};
+export default function Centro({draft,book,category,empty,archive,history,send,planilla}:Props){
+  const [store]=useState(()=>draftStore(category,draft));
+  const [create,toggle]=useState(!!store.data);
+  const [generation,restart]=useState(0);
+  const [dates,editDates]=useState(false);
   const [ranking,view]=useState(false);
   const [q,search]=useState(''),[stage,select]=useState(''),[status,filter]=useState('');
   const [error,warn]=useState(''),[notice,info]=useState('');
@@ -51,11 +57,15 @@ export default function Centro({book,category,empty,archive,history,send,planill
       info(selected.label+' · '+(clear?'Resultado anulado.':'Guardado.')+' Clasificación actualizada.');close();
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  if(create||empty)return <Nuevo category={category} empty={empty} book={book} send={send} close={()=>{reset();toggle(false);}} history={history}/>;
+  if(create||empty)return <Nuevo store={store} key={generation} discarded={()=>{restart(v=>v+1);toggle(false);}} category={category} empty={empty} book={book} send={send} close={()=>{reset();toggle(false);}} history={history}/>;
   return <div className="org">
+    {dates&&<Dias initial={settings(book)} games={all} close={()=>editDates(false)}
+      preview={hours=>send({action:'schedule',hours},true)}
+      apply={async hours=>{await send({action:'schedule',hours});info('Calendario actualizado. Se conservaron los resultados y los grupos.');}}/>}
     <div className="org-card org-cover">
       <div className="mg-top"><div><small>{categories[category]} · {win||done===all.length?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
-        <div className="mg-actions"><button disabled={busy} onClick={()=>toggle(true)}>+ Nuevo campeonato</button>
+        <div className="mg-actions"><button disabled={busy} onClick={()=>toggle(true)}>{store.data?'Continuar borrador':'+ Nuevo campeonato'}</button>
+        {done<all.length&&!dates&&<button disabled={busy} onClick={()=>{editDates(true);info('');window.scrollTo(0,0);}}>Editar días de juego</button>}
         <button className="mg-main" disabled={busy} onClick={archive}>Guardar y crear otro</button></div></div>
       <div className="mg-top"><b>{win?'Campeón · '+win:done===all.length?'Final sin campeón':'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <progress value={done} max={all.length||1}/>

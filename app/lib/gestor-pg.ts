@@ -45,6 +45,9 @@ function db(){
 export async function queryTorneo<T>(name:string,args:Record<string,unknown>):Promise<T>{
   await connection();
   const queries:Record<string,[string,unknown[]]>={
+    borrador:['select campeonato.borrador($1) as valor',[args.c]],
+    editar_borrador:['select campeonato.editar_borrador($1,$2,$3,$4) as valor',[args.c,args.base,args.nueva,args.datos]],
+    publicar:['select campeonato.publicar($1,$2,$3,$4) as valor',[args.c,args.esperado,args.datos,args.base]],
     panel:['select campeonato.panel($1,$2) as valor',[args.c,args.vista]],
     cambiar:['select campeonato.cambiar($1,$2,$3,$4,$5,$6) as valor',[args.c,args.esperado,args.accion,args.destino,args.version_destino,args.datos]],
     visita:['select public.torneo_visita($1,$2,$3) as valor',[args.dia,args.navegador,args.procedencia]],

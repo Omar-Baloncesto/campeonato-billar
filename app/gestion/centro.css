@@ -51,3 +51,10 @@
 @media(max-width:600px){.org-calendar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.org-calendar>div{grid-column:span 2}.org-calendar input{min-width:0}}
 
 .management dialog{max-height:90dvh;overflow:auto}
+
+.org-days{margin-block:12px}
+.org-days fieldset{min-width:0}
+.org-days .org-preview{margin-bottom:16px;max-height:42vh}
+.org-week{align-items:end}
+.org-days summary,.org-wizard summary{cursor:pointer}
+.org-wizard [role=status]{color:var(--m-muted);font-size:14px}

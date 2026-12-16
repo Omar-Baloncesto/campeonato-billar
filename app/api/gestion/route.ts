@@ -5,6 +5,7 @@ import {connected,readState,sport,selectedCategory,rpc} from '../../lib/torneo-d
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync} from '../../lib/formato';
 import {categories} from '../../lib/competencia';
+import {replan} from '../../lib/reprogramar';
 import {apply} from '../../lib/recalcular';
 
 const cookie='gestion_'+sport;
@@ -47,8 +48,29 @@ export async function DELETE(req:NextRequest){
 }
 export async function GET(req:NextRequest){
   if(!authorized(req))return denied();
-  try{return json(await readState(await selectedCategory(req.nextUrl.searchParams.get('categoria'))));}
+  try{
+    const c=await selectedCategory(req.nextUrl.searchParams.get('categoria'));
+    const [state,draft]=await Promise.all([readState(c),rpc('borrador',{c})]);
+    return json({...state,draft});
+  }
   catch{return fail('No se pudo consultar el proyecto. Vuelve a intentarlo.',503);}
+}
+export async function PUT(req:NextRequest){
+  if(!authorized(req)||!sameOrigin(req))return denied();
+  const input=await req.json().catch(()=>null);
+  if(!input||typeof input.category!=='string'||!Object.hasOwn(categories,input.category))return fail('Categoría inválida.');
+  const {category:c,base,revision:nueva,data:datos}=input;
+  if(![base,nueva].every(v=>typeof v==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)))return fail('Versión inválida.');
+  if(datos!==null){
+    if(!datos?.setup||datos.setup.mode!==(c==='parejas'?'Parejas':'Individual')||
+      ![1,2,3,4].includes(datos.step)||!Array.isArray(datos.setup.teams)||
+      typeof datos.list!=='string'||typeof datos.pick!=='string'||typeof datos.auto!=='boolean'||
+      Buffer.byteLength(JSON.stringify(datos))>900000)return fail('Revisa el borrador o el tamaño de la lista.');
+  }
+  try{
+    const ok=await rpc('editar_borrador',{c,base,nueva,datos});
+    return ok?json({ok:true}):fail('Se modificó el borrador en otra pestaña. No se sobrescribió.',409);
+  }catch{return fail('No se pudo sincronizar el borrador.',503);}
 }
 export async function PATCH(req:NextRequest){
   if(!authorized(req)||!sameOrigin(req))return denied();
@@ -80,6 +102,7 @@ export async function PATCH(req:NextRequest){
     }
     try{
       if(action==='new')start(book,input.edit.setup,randomUUID());
+      else if(action==='schedule')replan(book,input.edit.hours);
       else if(action==='score')result(book,input.edit.result);
       else apply(book,input.edit);
       if(!action||action==='score')sync(book);
@@ -95,7 +118,8 @@ export async function PATCH(req:NextRequest){
       return fail('Esta distribución genera demasiados datos para el panel. Utiliza más grupos antes de publicar.');
     }
     if(input.preview)return json({affected,matches:matches(book)});
-    await rpc('cambiar',{c:state.category,esperado:expected,accion:action==='new'?'new':'edit',datos:book});
+    if(action==='new')await rpc('publicar',{c:state.category,esperado:expected,datos:book,base:input.edit.draftRevision});
+    else await rpc('cambiar',{c:state.category,esperado:expected,accion:'edit',datos:book});
     revalidatePath('/','layout');
     return json({ok:true,affected});
   }catch(e){
