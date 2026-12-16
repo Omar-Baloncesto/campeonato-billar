@@ -2,7 +2,7 @@ export type Book = Record<string,string[][]>;
 export type Edit = { section:string; index:number; row:string[] | null };
 export const sport = 'billar';
 export const sections:Record<string,{label:string; header:number; width:number; fields?:string[]}> = {
-  RESULTADOS:{label:'Resultados de grupos',header:1,width:16},
+  RESULTADOS:{label:'Resultados de grupos',header:1,width:18},
   'Eliminación Simple':{label:'Eliminación',header:3,width:16},
   FIXTURE_GRUPOS:{label:'Programación de grupos',header:1,width:9,fields:['Grupo','Partido','Jugador A','Meta A','Jugador B','Meta B','Fecha','Hora','Mesa']},
   JUGADORES:{label:'Jugadores',header:1,width:6},

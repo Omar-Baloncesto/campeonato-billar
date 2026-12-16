@@ -241,6 +241,7 @@ function readGroupHeader(row: string[]): GroupColumns | null {
 
 export function parseGroupStandings(rows: string[][]): GroupData[] {
   const groups: GroupData[] = [];
+  const extra=rows[0]?.indexOf('Ranking Jugadores')+1;
   let current: GroupData | null = null;
   let cols: GroupColumns | null = null;
 
@@ -304,6 +305,10 @@ export function parseGroupStandings(rows: string[][]): GroupData[] {
       totalPts: num(cell(row, cols.totalPts)),
       groupOrder: num(cell(row, cols.orden)),
       generalClassification: num(cell(row, cols.clasif)),
+      ...(extra>0&&rows[0][extra]==='Promedio'?{
+        average:numOrNull(cell(row,extra)),entries:num(cell(row,extra+1)),runs:cell(row,extra+2),
+        reason:cell(row,extra+3),disputed:num(cell(row,extra+4)),tie:cell(row,extra+5)
+      }:{}),
       played,
       scheduled: 0, // se ajusta abajo, cuando se sabe cuántos son en el grupo
     });
@@ -589,6 +594,7 @@ export function parseRankingGroups(rows: string[][]): RankingGroupRow[] {
       groupOrder: numOrNull(cell(fila, cPues)),
       pointsPerMatch: numOrNull(cell(fila, cPxP)),
       advantagePerMatch: numOrNull(cell(fila, cVxP)),
+      runs:cell(fila,idx('Series')),reason:cell(fila,idx('Estado')),disputed:num(cell(fila,idx('Jugados'))),tie:cell(fila,idx('Desempate')),
     });
   }
   return out;

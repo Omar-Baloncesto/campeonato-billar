@@ -1,7 +1,7 @@
 'use client';
 import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
-import {tournamentAverage,excluded} from '../lib/wo';
+import {tournamentAverage,groupAverage,excluded} from '../lib/wo';
 import {fmtAvg} from '../lib/format';
 import {titleOf,norm,toISO,time24,type Match,type Result,type Category,categories} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
@@ -24,9 +24,9 @@ export default function Centro({book,category,empty,archive,history,send,planill
   const woWinner=selected&&edit?.absent&&edit.absent!=='AB'?(edit.absent==='A'?selected.away:selected.home):'';
   const average=woWinner&&selected?tournamentAverage(book,woWinner,selected.index,selected.stage):null;
   const out=excluded(book);
-  const repeated=selected?.stage==='Grupos'&&edit?.absent?[selected.home,selected.away].filter((name,i)=>
-    edit.absent.includes(i?'B':'A')&&!selected.absent?.includes(i?'B':'A')&&all.some(m=>
-      m!==selected&&m.stage==='Grupos'&&!m.automatic&&m.absent?.includes(m.home===name?'A':m.away===name?'B':'-'))):[];
+  const repeated=selected?.stage==='Grupos'&&edit?.absent&&edit.absent!=='AB'?[selected.home,selected.away].filter((name,i)=>
+    edit.absent===(i?'B':'A')&&selected.absent!==edit.absent&&all.some(m=>
+      m!==selected&&m.stage==='Grupos'&&!m.automatic&&m.absent===(m.home===name?'A':m.away===name?'B':'-'))):[];
   const locked=all.some(m=>m.stage==='Eliminación'&&m.done);
   const visible=all.filter(m=>(!stage||stage===m.stage)&&(!status||(status==='played'?m.done:!m.done&&!m.blocked))&&
     norm([m.home,m.away,m.label,m.date,m.stage].join(' ')).includes(norm(q)));
@@ -35,13 +35,13 @@ export default function Centro({book,category,empty,archive,history,send,planill
   function reset(){search('');select('');filter('');warn('');info('');}
   function open(m:Match){
     warn('');info('');
-    set({stage:m.stage,index:m.index,date:toISO(m.date),time:time24(m.time),points:m.points,absent:m.absent||''});
+    set({stage:m.stage,index:m.index,date:toISO(m.date),time:time24(m.time),points:m.points,runs:m.runs,absent:m.absent||''});
     dialog.current?.showModal();
   }
   function close(){set(null);dialog.current?.close();warn('');}
   async function save(clear=false){
     if(!edit||!selected||busy)return;
-    if(!clear&&repeated.length&&!confirm('Segunda ausencia de '+repeated.join(', ')+'. Se aplicará W.O. general a sus partidas de grupos. ¿Confirmar?'))return;
+    if(!clear&&repeated.length&&!confirm('Segunda ausencia individual de '+repeated.join(', ')+'. Se aplicará W.O. general a sus partidas de grupos. ¿Confirmar?'))return;
     if(!clear&&edit.absent&&selected.done&&selected.absent!==edit.absent&&
       !confirm('¿Reemplazar el resultado guardado por un '+(woWinner?'W.O. a favor de '+woWinner:'doble W.O.')+'? Se retirarán las estadísticas de este partido.'))return;
     if(clear&&!confirm('¿Anular el marcador y retirar las estadísticas de este partido? Se conserva la programación.'))return;
@@ -82,7 +82,7 @@ export default function Centro({book,category,empty,archive,history,send,planill
       </div>
       <div className="org-card org-rank"><small>{!ranking&&book.RankingFinal[2]?.[1]?'Eliminación':'Ranking de grupos'}</small><h2>Clasificación</h2>
         {book.RankingFinal[2]?.[1]&&<button onClick={()=>view(!ranking)}>{ranking?'Ver eliminación':'Ver grupos'}</button>}
-        {(ranking?book.RankingGrupos.slice(2).filter(r=>r[1]).map(r=>[r[1],r[5]+' pts']):podium(book)).map(([name,value],i)=><div className="org-side org-line" key={i}><div>{i+1}. {name}</div><span>{value}</span></div>)}
+        {(ranking?book.RankingGrupos.slice(2).filter(r=>r[1]).map(r=>[r[1],r[12]||r[5]+' pts · '+(r[10]||'—')+(r[14]?' · '+r[14]:'')]):podium(book)).map(([name,value],i)=><div className="org-side org-line" key={i}><div>{i+1}. {name}</div><span>{value}</span></div>)}
       </div>
     </div>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
@@ -97,14 +97,24 @@ export default function Centro({book,category,empty,archive,history,send,planill
               <option value="AB">W.O. · Faltaron ambos</option>
             </select></label>
             {selected.stage==='Grupos'&&locked&&<p className="mg-hint">Esta corrección conserva los cruces ya sorteados y los resultados de eliminación.</p>}
-            {edit.absent&&<p className="mg-hint">UMB · Art. 42. Salvo fuerza mayor, espera 15 minutos desde la hora programada. La reincidencia implica exclusión. El art. 75 calcula el promedio con carambolas y entradas reales.</p>}
+            {edit.absent&&<p className="mg-hint">UMB · Art. 42. Salvo fuerza mayor, espera 15 minutos desde la hora programada. Dos W.O. individuales en grupos implican exclusión. El art. 75 calcula el promedio con carambolas y entradas reales.</p>}
             {edit.absent==='AB'&&<div className="org-box" role="status"><strong>Doble W.O. · 0 puntos para cada uno</strong>
-              <p>Regla del club. Sin ganador, carambolas, entradas ni promedio. {edit.stage==='Eliminación'&&(selected===all.at(-1)?'La final quedará sin campeón.':'Ninguno avanza. El siguiente rival tendrá pase libre.')}</p></div>}
+              <p>Regla del club. Sin ganador, carambolas, entradas ni promedio. {edit.stage==='Grupos'?'Ambos pueden avanzar si disputaron al menos una partida. Esta falta doble no se acumula como W.O. individual.':selected===all.at(-1)?'La final quedará sin campeón.':'Ninguno avanza. El siguiente rival tendrá pase libre.'}</p></div>}
             {woWinner&&<div className="org-box" aria-live="polite">
               <strong>Gana por W.O. · {woWinner}</strong>
               <p>2 puntos de partido para quien se presentó. Sin carambolas, entradas ni promedio en este encuentro.</p>
+              {edit.stage==='Eliminación'&&<><p>El ausente queda eliminado de inmediato.</p>
               <b>Promedio general de {woWinner} · {average===null?'Sin partidas jugadas':fmtAvg(average)}</b>
-              <p>Se calcula con las partidas jugadas en grupos y eliminación. Este W.O. no cuenta para el promedio.</p>
+              <p>Se calcula con las partidas jugadas en grupos y eliminación. Este W.O. no cuenta para el promedio.</p></>}
+            </div>}
+            {edit.stage==='Grupos'&&edit.absent&&<div className="org-box">
+              <strong>Promedios de grupos sin esta partida</strong>
+              {repeated.length>0?<p>El W.O. general retirará los datos técnicos de las partidas de {repeated.join(', ')}.</p>:
+                [selected.home,selected.away].map(name=>{
+                  const avg=groupAverage(book,name,selected.index,edit.absent);
+                  return <div className="org-side" key={name}>{name}<b>{avg===null?'Sin promedio':fmtAvg(avg)}</b></div>;
+                })}
+              <p>Carambolas entre entradas de las partidas jugadas. El W.O. no suma entradas ni carambolas.</p>
             </div>}
             {(!edit.absent||edit.absent.startsWith('R'))&&[selected.home,selected.away].map((team,i)=><div className="org-box" key={i}>
               <div className="mg-top"><b>{team}</b><b>{pool?'Meta '+(selected.goals?.[i]||'—'):'Total '+edit.points[i].reduce((a,v)=>a+Number(v),0)}</b></div>
@@ -113,7 +123,13 @@ export default function Centro({book,category,empty,archive,history,send,planill
                   if(!/^\d{0,3}$/.test(e.target.value))return;
                   const points=edit.points.map(a=>[...a]);points[i][j]=e.target.value;set({...edit,points});
                 }}/></label>)}</div>
+              {edit.stage==='Grupos'&&<label>Serie mayor (opcional)
+                <input type="text" aria-label={'Series de '+team} value={edit.runs?.[i]||''} placeholder="Ej. 6 o 6, 4, 3" onChange={e=>{
+                  const runs=[...(edit.runs||['',''])];runs[i]=e.target.value;set({...edit,runs});
+                }}/>
+              </label>}
             </div>)}
+            {edit.stage==='Grupos'&&!edit.absent&&<p className="mg-hint">Si hay empate en puntos y promedio, se comparan las series mayores. Puedes ingresar varias separadas por comas.</p>}
             {planilla&&selected.key&&<div className="mg-top"><p>Los parciales actualizan la tabla. Para registrar canastas y asistencia, usa la planilla.</p>
               <button type="button" onClick={()=>{if(JSON.stringify(edit.points)!==JSON.stringify(selected.points)&&!confirm('¿Abrir la planilla sin guardar estos parciales?'))return;close();planilla(selected.key!);}}>Abrir planilla</button></div>}
           </>}

@@ -90,7 +90,7 @@ function GroupCard({ group, index }: { group: GroupData; index: number }) {
               key={standing.player}
               position={standing.groupOrder}
               name={standing.player}
-              isQualified={standing.groupOrder <= 2}
+              isQualified={!standing.reason && standing.groupOrder <= 2}
             />
           ))}
       </div>

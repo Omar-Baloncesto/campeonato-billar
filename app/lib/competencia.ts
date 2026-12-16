@@ -5,9 +5,9 @@ export const categories={primera:'Individual Primera',segunda:'Individual Segund
 export type Category=keyof typeof categories;
 export type Setup={end?:string;weekdays?:number[];until?:string;overrides?:Record<string,{date:string;time:string}>;title:string;mode:string;start:string;time:string;duration:number;days:number;size:number;
   limit:number;seconds:number;legs:number;teams:Entry[];groupCount?:number;assignment?:number[];reserve?:string};
-export type Result={stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
+export type Result={runs?:string[];stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
 export type Archive={revision:number;category:Category;trash:boolean;id:string;title:string;date:string;mode:string};
-export type Match={stage:string;index:number;label:string;home:string;away:string;date:string;time:string;
+export type Match={runs?:string[];stage:string;index:number;label:string;home:string;away:string;date:string;time:string;
   scores:string[];points:string[][];done:boolean;automatic?:boolean;blocked?:boolean;absent?:string;goals?:string[];key?:string};
 
 export const nameOf=(e:Entry)=>e.partner?e.name+' / '+e.partner:e.name;

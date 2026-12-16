@@ -47,7 +47,8 @@ export function start(b:Book,s:Setup,id:string){
     b.JUGADORES.push([String(i+1),names[i],String(assignment[i]),cat,'SI',t.city]);
   }
   b.FIXTURE_GRUPOS=[['Grupo','Partido','Jugador A','Meta A','Jugador B','Meta B','Fecha','Hora','Mesa']];
-  b.RESULTADOS=[b.RESULTADOS[0]];
+  b.RESULTADOS=[b.RESULTADOS[0].slice(0,16)];
+  b.RESULTADOS[0][16]='Series A';b.RESULTADOS[0][17]='Series B';
   b.RankingGrupos=b.RankingGrupos.slice(0,2);
   const schedule:string[][]=[];
   let days=0;
@@ -118,7 +119,7 @@ export function matches(b:Book):Match[]{
       const scores=[r[group?3:4]||'',r[group?7:8]||''];
       const absent=group?groupAbsent(r):absentSide(r);
       if(absent)scores.fill('');
-      out.push({stage,index,label:(group?'Grupo '+r[0]:roundNameFor(2**(max-Number(r[0])),+r[0]))+' · '+r[1],
+      out.push({stage,index,runs:group&&!absent?[r[16]||'',r[17]||'']:['',''],label:(group?'Grupo '+r[0]:roundNameFor(2**(max-Number(r[0])),+r[0]))+' · '+r[1],
         home:r[2],away:r[6],scores,goals:group?r.slice(12,14):r.slice(11,13),
         points:[[scores[0],r[group?4:3]||''],[scores[1],r[group?8:7]||'']],
         date:(group?f?.[6]:r[13])||'',time:(group?f?.[7]:r[14])||'',
@@ -131,7 +132,7 @@ export function result(b:Book,x:Result){
   validateResult(x,2);
   const match=matches(b).find(m=>m.index===x.index&&m.stage===x.stage);
   if(!match)throw Error('No se encontró el partido.');
-  if(!x.clear&&x.absent===match.absent&&JSON.stringify(x.points)===JSON.stringify(match.points)&&(x.date!==toISO(match.date)||x.time!==time24(match.time))){
+  if(!x.clear&&(!x.runs||JSON.stringify(x.runs)===JSON.stringify(match.runs))&&x.absent===match.absent&&JSON.stringify(x.points)===JSON.stringify(match.points)&&(x.date!==toISO(match.date)||x.time!==time24(match.time))){
     reschedule(b,match,x.date,x.time);return;
   }
   if(match.automatic)throw Error('Corrige las ausencias que originaron el W.O. general.');
@@ -153,6 +154,11 @@ export function result(b:Book,x:Result){
       fixture[6]=date;fixture[7]=x.time;
       apply(b,{section:'FIXTURE_GRUPOS',index:f,row:fixture});
     }
+    if(x.runs!==undefined&&(!Array.isArray(x.runs)||x.runs.length!==2||x.runs.some(v=>typeof v!=='string')))throw Error('Revisa las series.');
+    if(x.runs||row.length>16){
+      row[16]=x.clear||absent?'':x.runs?.[0]??row[16]??'';
+      row[17]=x.clear||absent?'':x.runs?.[1]??row[17]??'';
+    }
     row[3]=a[0];row[4]=a[1];row[7]=c[0];row[8]=c[1];row[11]=x.clear?'':x.absent;
   }else{
     row[3]=a[1];row[4]=a[0];row[7]=c[1];row[8]=c[0];
@@ -164,7 +170,7 @@ export function result(b:Book,x:Result){
   apply(b,{section,index:x.index,row});
 }
 export function champion(b:Book){const win=b['Eliminación Simple'].filter(r=>Number(r[0])>0).at(-1)?.[10];return win&&win!=='BYE'?win:'';}
-export function podium(b:Book){return (b.RankingFinal[2]?.[1]?b.RankingFinal:b.RankingGrupos).slice(2).filter(r=>r[1]).map(r=>[r[1],b.RankingFinal[2]?.[1]?r[3]:r[5]+' pts']);}
+export function podium(b:Book){return (b.RankingFinal[2]?.[1]?b.RankingFinal:b.RankingGrupos).slice(2).filter(r=>r[1]).map(r=>[r[1],b.RankingFinal[2]?.[1]?r[3]:r[12]||r[5]+' pts · '+(r[10]||'—')+(r[14]?' · '+r[14]:'')]);}
 export function sync(b:Book){
   if(manual(b))return;
   const out=excluded(b);

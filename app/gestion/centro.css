@@ -5,7 +5,7 @@
 .org-cover progress{accent-color:var(--m-accent);height:8px;width:100%}
 .org-board{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);align-items:start;gap:16px}
 .org-rank{position:sticky;top:84px;max-height:80vh;overflow:auto}
-.org-rank span{white-space:nowrap}
+.org-rank span{text-align:right;max-width:55%}
 .org-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:14px;align-items:end;margin:10px 0}
 .management .org-mode{display:grid;align-content:center;text-align:left;min-height:160px;padding:24px;font-weight:450}
 .org-mode strong{display:block;font-size:24px;margin-bottom:8px}

@@ -1,3 +1,4 @@
+import {orderStandings,validateRuns} from './clasificacion';
 import {change,numbers,rename,type Book,type Edit} from './gestion-model';
 import {blanks,manual} from './competencia';
 import {absentSide,groupAbsent,settled,effective,excluded} from './wo';
@@ -16,7 +17,14 @@ function byPlayer(rows:string[][]){
   return map;
 }
 
-export function groups(book:Book){
+// Recalcular las tablas al abrir ediciones anteriores, sin reescribir resultados ni el cuadro.
+export function refreshStandings(book:Book){
+  if(!book?.GRUPOS?.[1]||!book.RankingGrupos?.[1])return;
+  const copy={...book,RESULTADOS:book.RESULTADOS.map(r=>r.slice())};
+  groups(copy,true);
+}
+
+export function groups(book:Book,tablesOnly=false){
   const out=excluded(book);
   const results=book.RESULTADOS.slice(1).filter(numeric).map(r=>effective(r,out));
   for(const r of results){
@@ -24,6 +32,7 @@ export function groups(book:Book){
     if(wo){
       r[11]=wo;
       for(const col of [3,4,5,7,8,9,14,15])r[col]='';
+      if(r.length>16)r[16]=r[17]='';
       r[10]='W.O.';
       continue;
     }
@@ -32,6 +41,7 @@ export function groups(book:Book){
     r[10]=!has(r,3,7)?'SIN JUGAR':diff>0?r[2]:diff<0?r[6]:'EMPATE';
     r[14]=r[3]?pct(+r[3]/a):'';r[15]=r[7]?pct(+r[7]/b):'';
   }
+  const ready=results.length>0&&results.every(r=>groupAbsent(r)||has(r,3,7));
   const table=book.GRUPOS;
   const slots=table[1].filter(c=>/^CA P\d+$/i.test(c)).length||4;
   const totalCA=2+slots,totalCR=3+slots*2,ptsStart=totalCR+2,totalPts=ptsStart+slots,rank=totalPts+5;
@@ -41,6 +51,8 @@ export function groups(book:Book){
     const games=gamesByName.get(name)||[];
     if(games.length>slots)throw Error('El calendario supera los partidos previstos para '+name+'. Revisa los cruces.');
     let made=0,against=0,adv=0,pts=0,car=0,entries=0;
+    const runs:number[]=[];
+    let played=0,missed=false,missingRuns=false;
     for(let i=0;i<slots;i++){
       const r=games[i],a=r?.[2]===name;
       const x=r?.[a?3:7]||'', y=r?.[a?7:3]||'';
@@ -51,52 +63,69 @@ export function groups(book:Book){
       const wo=r&&groupAbsent(r);
       row[ptsStart+i]=wo?(wo===(a?'B':'A')?'2':'0'):x&&y?(gap>0?'2':gap<0?'0':'1'):'';
       pts+=+row[ptsStart+i];
-      if(r&&!wo){car+=+x;entries+=+r[a?4:8]||0;}
+      if(wo&&wo.includes(a?'A':'B'))missed=true;
+      if(r&&!wo&&x&&y){
+        played++;
+        const turns=+r[a?4:8];
+        if(turns>0){car+=+x;entries+=turns;}
+        const series=r[a?16:17];
+        if(series)runs.push(...series.split(',').map(Number));
+        else if(+x>0)missingRuns=true;
+      }
     }
     const count=games.length||1;
     row[totalCA]=String(made);row[totalCR]=String(against);row[totalCR+1]=fmt(adv);
     row[totalPts]=String(pts);row[totalPts+1]=fmt(pts/count);row[totalPts+2]=fmt(adv/count);
-    return {row,name,category:player?.[3]||'',group:player?.[2]||'',made,car,entries,adv,pts,pp:pts/count,ap:adv/count,order:0};
+    const reason=out.has(name)?'W.O. general':ready&&missed&&!played?'Sin partida jugada':'';
+    runs.sort((a,b)=>b-a);
+    return {reason,tie:'',runs,missingRuns,played,row,name,category:player?.[3]||'',group:player?.[2]||'',made,car,entries,adv,pts,pp:pts/count,ap:adv/count,order:0};
   });
   const byGroup=new Map<string,typeof stats>();
   for(const p of stats){
     const group=byGroup.get(p.group)??[];
     group.push(p);byGroup.set(p.group,group);
   }
-  for(const p of stats){
-    p.order=1+byGroup.get(p.group)!.filter(q=>(q.pts-p.pts||q.adv-p.adv||q.made-p.made)>0).length;
-    p.row[totalPts+3]=String(p.order);
-  }
-  stats.sort((a,b)=>a.order-b.order||b.pp-a.pp||b.ap-a.ap||b.made-a.made);
+  for(const block of byGroup.values())orderStandings(block);
+  orderStandings(stats,true);
+  const extra=['Series','Estado','Jugados','Desempate'];
+  if(book.RankingGrupos[1].length<11)book.RankingGrupos[1]=['Ranking','Jugador','Categoría','Grupo','Puesto','Puntos','Pts x Partido','Ventaja x Partido','Carambolas','Entradas','Promedio'];
+  book.RankingGrupos[1].splice(11,4,...extra);
+  book.RankingGrupos.length=2;
+  table[0].splice(rank+2,6,'Promedio','Entradas',...extra);
   stats.forEach((p,i)=>{
+    const details=[p.runs.join(', '),p.reason,String(p.played),p.tie];
+    const avg=p.entries?fmt(p.car/p.entries):'';
+    p.row[totalPts+3]=String(p.order);
+    while(p.row.length<rank+2)p.row.push('');
+    p.row.splice(rank+2,6,avg,String(p.entries),...details);
     p.row[totalPts+4]=String(i+1);
     const row=table[i+1];while(row.length<rank)row.push('');
     row[rank]=String(i+1);row[rank+1]=p.name;
     book.RankingGrupos[i+2]=[String(i+1),p.name,p.category,p.group,String(p.order),String(p.pts),
-      fmt(p.pp),fmt(p.ap),String(p.car),String(p.entries),p.entries?fmt(p.car/p.entries):''];
+      fmt(p.pp),fmt(p.ap),String(p.car),String(p.entries),avg,...details];
   });
+  if(tablesOnly)return;
   // Una fase ya jugada conserva el sorteo. Nunca reasignar un marcador a otra persona.
   const bracket=book['Eliminación Simple'].filter(numeric);
   if(!manual(book)){
-    const ready=results.length>0&&results.every(r=>groupAbsent(r)||has(r,3,7));
     if(bracket.some(settled)){
       if(!ready)throw Error('Anula primero los resultados de eliminación para reabrir la fase de grupos.');
       return;
     }
-    const eligible=stats.filter(p=>!out.has(p.name));
+    const eligible=stats.filter(p=>!p.reason);
     const first=bracket.filter(r=>r[0]==='1');
     first.forEach((r,i)=>{
       const a=ready?eligible[i]?.name||'BYE':'',b=ready?eligible[first.length*2-1-i]?.name||'BYE':first.length*2-i>stats.length?'BYE':'';
       r[2]=a;r[6]=b;
     });
     book.RankingFinal.length=2;
-    if(ready)stats.forEach((p,i)=>book.RankingFinal.push([...blanks(15),p.name,...blanks(10),String(i+1)]));
+    if(ready)eligible.forEach((p,i)=>book.RankingFinal.push([...blanks(15),p.name,...blanks(10),String(i+1)]));
     knockout(book);
     return;
   }
   if(!bracket.some(settled) && stats.length){
     const first=bracket.filter(r=>r[0]==='1');
-    const eligible=stats.filter(p=>!out.has(p.name));
+    const eligible=stats.filter(p=>!p.reason);
     first.forEach((r,i)=>{r[2]=eligible[i]?.name||'BYE';r[6]=eligible[2*first.length-1-i]?.name||'BYE';});
     knockout(book);
   }
@@ -201,6 +230,7 @@ export function apply(book:Book,edit:Edit){
       }else if(wo)throw Error('En W.O. indica si faltó A, B o ambos (AB).');
       else if(before[11]==='SI'&&[3,4,7,8].every(j=>r[j]===before[j]))r[3]=r[4]=r[7]=r[8]='';
       if(before.length&&[0,1,2,6].some(j=>before[j]!==r[j]))throw Error('Cambia los participantes desde Programación de grupos.');
+      if(!wo)validateRuns(r);
       if(!wo&&[4,8].some(j=>r[j]&&+r[j]===0))throw Error('Las entradas deben ser positivas salvo en W.O.');
       numbers(r,[0,1,3,4,7,8,12,13]);
       if(!has(r,0,1,2,6,12,13)||r[2]===r[6]||!+r[12]||!+r[13])throw Error('Revisa los jugadores, el partido y las dos metas.');

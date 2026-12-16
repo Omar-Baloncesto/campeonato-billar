@@ -62,7 +62,15 @@ export interface GroupResult {
   pctB: number | null;
 }
 
-export interface GroupStanding {
+interface GroupStats {
+  runs?:string;
+  reason?:string;
+  disputed?:number;
+  tie?:string;
+}
+export interface GroupStanding extends GroupStats {
+  average?:number|null;
+  entries?:number;
   /** Nº dentro del grupo (orden de inscripción, columna A) */
   position: number;
   player: string;
@@ -145,7 +153,7 @@ export interface RankingFinalRow {
   average?: number | null;
 }
 
-export interface RankingGroupRow {
+export interface RankingGroupRow extends GroupStats {
   ranking: number;
   player: string;
   /** Lo que trae la columna C del Sheet (hoy es la categoría) */

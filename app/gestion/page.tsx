@@ -85,6 +85,7 @@ export default function Gestion(){
   const meta=sections[section];
   const width=Math.max(meta.width,...rows.map(r=>r.length));
   const titles=Array.from({length:width},(_,i)=>meta.fields?.[i]||rows[meta.header-1]?.[i]||column(i));
+  if(section==='RESULTADOS'){titles[16]='Series A';titles[17]='Series B';}
   if(section==='Eliminación Simple')titles[15]='W.O. · Ausente A, B o AB';
   const automatic=draft?.row?calculated(section,draft.index,draft.row):[];
   const filtered=rows.map((r,i)=>({r,i})).filter(({r,i})=>i!==meta.header-1&&r.some(Boolean)&&normal(r.join(' ')).includes(normal(search)));

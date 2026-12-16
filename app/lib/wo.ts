@@ -17,6 +17,8 @@ export function excluded(book:Book){
   for(const r of book.RESULTADOS){
     if(!Number(r[0]))continue;
     const side=groupAbsent(r);
+    // El doble W.O. del club es un 0–0 en puntos, no una falta individual acumulable.
+    if(side==='AB')continue;
     for(const key of ['A','B']){
       if(!side.includes(key))continue;
       const name=r[key==='A'?2:6];
@@ -33,9 +35,24 @@ export function effective(r:string[],out:Set<string>){
   const side=(a?'A':'')+(b?'B':'');
   if(!side||side===prior)return r;
   const copy=r.slice();
-  for(const col of [3,4,5,7,8,9,14,15])copy[col]='';
+  for(const col of [3,4,5,7,8,9,14,15,16,17])copy[col]='';
   copy[10]='W.O.';copy[11]=side;
   return copy;
+}
+export function groupAverage(book:Book,name:string,skip:number,absent?:string){
+  let car=0,turns=0;
+  const view=absent?{...book,RESULTADOS:book.RESULTADOS.map((row,i)=>{
+    if(i!==skip)return row;
+    const next=row.slice();next[11]=absent;
+    return next;
+  })}:book;
+  const out=excluded(view);
+  for(const [i,row] of book.RESULTADOS.entries()){
+    if(!+row[0]||i===skip||groupAbsent(effective(row,out)))continue;
+    const k=row[2]===name?3:row[6]===name?7:0;
+    if(k&&row[3]&&row[7]&&+row[k+1]>0){car+=+row[k];turns+=+row[k+1];}
+  }
+  return turns?car/turns:null;
 }
 export function settled(row:string[]){
   return Boolean(row[4]||row[8]||absentSide(row));

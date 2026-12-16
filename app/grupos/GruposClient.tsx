@@ -6,8 +6,8 @@ import GroupStandingsTable from '../components/GroupStandingsTable';
 import CuadroPrincipal from '../components/CuadroPrincipal';
 import EmptyState from '../components/EmptyState';
 import StatCard from '../components/StatCard';
-import type { GroupData, GroupStanding, RankedPlayer, TournamentConfig } from '../data/types';
-import { fmtSigned, EMPTY } from '../lib/format';
+import type { EliminationMatch, GroupData, GroupStanding, RankedPlayer, TournamentConfig } from '../data/types';
+import { fmtAvg, EMPTY } from '../lib/format';
 
 function medal(pos: number) {
   if (pos === 1) return <span className="text-lg">🥇</span>;
@@ -18,12 +18,13 @@ function medal(pos: number) {
 
 type Row = GroupStanding & { group: number; differentialIsPercent: boolean };
 
-export default function GruposClient({
+export default function GruposClient({first,
   groups,
   ranking,
   config,
 }: {
   groups: GroupData[];
+  first:EliminationMatch[];
   ranking: RankedPlayer[];
   config: TournamentConfig;
 }) {
@@ -84,8 +85,12 @@ export default function GruposClient({
   // El cuadro de eliminación es la potencia de 2 siguiente; los mejores
   // clasificados entran con BYE.
   const totalPlayers = generalRanking.length;
-  const bracketSize = totalPlayers > 1 ? Math.pow(2, Math.ceil(Math.log2(totalPlayers))) : 0;
-  const byeCount = Math.max(0, bracketSize - totalPlayers);
+  const bracketSize=first.length*2;
+  const assigned=new Map<string,string>();
+  for(const m of first)for(const name of [m.playerA,m.playerB]){
+    if(name&&name!=='BYE')assigned.set(name,m.isBye?'BYE':'Juega');
+  }
+  const byeCount=[...assigned.values()].filter(v=>v==='BYE').length;
 
   const playedMatches = useMemo(
     () => Math.round(allRows.reduce((s, r) => s + r.played, 0) / 2),
@@ -115,7 +120,7 @@ export default function GruposClient({
             Fase de Grupos
           </h2>
           <p className="text-sm text-text-muted mt-1">
-            {groups.length} grupos · {totalPlayers} jugadores · {playedMatches} de {scheduledMatches} partidos jugados
+            {groups.length} grupos · {totalPlayers} jugadores · {playedMatches} de {scheduledMatches} partidos resueltos
           </p>
         </div>
 
@@ -125,9 +130,9 @@ export default function GruposClient({
           <StatCard
             label="Partidos"
             value={`${playedMatches}/${scheduledMatches}`}
-            hint={scheduledMatches > 0 ? `${Math.round((playedMatches / scheduledMatches) * 100)} % disputado` : undefined}
+            hint={scheduledMatches > 0 ? `${Math.round((playedMatches / scheduledMatches) * 100)} % resuelto` : undefined}
           />
-          <StatCard label="Pasan con BYE" value={byeCount} hint={`Cuadro de ${bracketSize}`} accent />
+          <StatCard label="Pasan con BYE" value={assigned.size?byeCount:EMPTY} hint={`Cuadro de ${bracketSize}`} accent />
         </div>
 
         <div className="mb-4">
@@ -157,26 +162,9 @@ export default function GruposClient({
 
                 {/* La leyenda, una sola vez para toda la página */}
                 <p className="mt-4 px-1 text-[11px] text-text-muted/70 leading-relaxed">
-                  <span className="font-mono">{EMPTY}</span> indica un partido pendiente y{' '}
-                  <span className="font-mono">0</span> indica un cero registrado.{' '}
-                  {groups[0]?.differentialIsPercent ? (
-                    <>
-                      <span className="font-semibold text-text-muted">DIF %</span> compara el
-                      rendimiento sobre el objetivo de cada jugador: sus{' '}
-                      <span className="font-mono">carambolas ÷ objetivo</span> menos las del rival.
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-semibold text-text-muted">DIF</span> es la diferencia
-                      entre carambolas a favor y en contra.
-                    </>
-                  )}{' '}
-                  <span className="font-semibold text-text-muted">PTS x P</span> y{' '}
-                  <span className="font-semibold text-text-muted">VENT x P</span> son lo mismo
-                  repartido entre los partidos que juega cada grupo: como unos grupos son de 5 y
-                  otros de 4, es lo que permite compararlos sin que salga favorecido quien juega un
-                  partido más. Es lo que ordena la clasificación general. Los dos primeros de cada
-                  grupo van resaltados en verde.
+                  La tabla se ordena por puntos, promedio y series mayores. Un W.O. resuelve la partida sin sumar carambolas ni entradas.
+                  En doble W.O. se asignan cero puntos a ambos. Cada uno podrá avanzar si disputó al menos otra partida y sigue habilitado.
+                  La diferencia de objetivos es informativa. Si faltan series o persiste el empate, se conserva el orden de inscripción.
                 </p>
               </>
             )}
@@ -191,7 +179,7 @@ export default function GruposClient({
               </h3>
               <p className="text-[11px] text-text-muted mt-1">
                 {totalPlayers} jugadores · cuadro de {bracketSize}
-                {byeCount > 0 && <> · los {byeCount} primeros pasan con BYE a la segunda ronda</>}
+                {' · '}Primero se comparan los ganadores de grupo y luego los de cada puesto. La última columna muestra el cuadro real.
               </p>
             </div>
             <div className="overflow-x-auto scrollbar-hide">
@@ -203,37 +191,36 @@ export default function GruposClient({
                     <th className="px-2 py-2.5 text-center font-semibold">Grupo</th>
                     <th className="px-2 py-2.5 text-center font-semibold" title="Puesto dentro del grupo">Pos</th>
                     <th className="px-2 py-2.5 text-center font-semibold">Pts</th>
-                    <th className="px-2 py-2.5 text-center font-semibold" title="Diferencia de rendimiento">Dif</th>
+                    <th className="px-2 py-2.5 text-center font-semibold" title="Promedio en grupos">Prom</th>
                     <th className="px-2 py-2.5 text-center font-semibold" title="Carambolas a favor">CA</th>
-                    <th className="px-2 py-2.5 text-center font-semibold" title="Carambolas en contra">CR</th>
+                    <th className="px-2 py-2.5 text-center font-semibold" title="Series mayores">Series</th>
                     <th className="px-3 py-2.5 text-center font-semibold">1ª Ronda</th>
                   </tr>
                 </thead>
                 <tbody>
                   {generalRanking.map(({ ranking: pos, row, player }) => {
-                    const isBye = pos <= byeCount;
+                    const round=assigned.get(player);
+                    const isBye = round==='BYE';
                     return (
                       <tr
                         key={`${pos}-${player}`}
                         className={`table-row-hover border-b border-border-subtle ${isBye ? 'bg-emerald/[0.04]' : ''} ${pos === byeCount ? 'border-b-2 border-b-emerald/30' : ''}`}
                       >
                         <td className="px-3 py-2.5">{medal(pos)}</td>
-                        <td className="px-3 py-2.5 font-semibold text-text-primary">{player}</td>
+                        <td className="px-3 py-2.5 font-semibold text-text-primary">{player}{(row?.reason||row?.tie)&&<div className="text-xs text-text-muted">{row.reason||row.tie}</div>}</td>
                         <td className="px-2 py-2.5 text-center font-mono text-text-muted">{row?.group ?? EMPTY}</td>
                         <td className="px-2 py-2.5 text-center font-mono text-text-muted">{row ? `${row.groupOrder}º` : EMPTY}</td>
                         <td className="px-2 py-2.5 text-center font-mono font-bold text-text-primary tabular-nums">{row?.totalPts ?? EMPTY}</td>
-                        <td className={`px-2 py-2.5 text-center font-mono font-bold tabular-nums ${!row ? 'text-text-muted' : row.differential > 0 ? 'text-positive' : row.differential < 0 ? 'text-negative' : 'text-text-muted'}`}>
-                          {row ? fmtSigned(row.differential) : EMPTY}
-                        </td>
+                        <td className="px-2 py-2.5 text-center font-mono font-bold">{fmtAvg(row?.average)}</td>
                         <td className="px-2 py-2.5 text-center font-mono text-emerald-400 tabular-nums">{row?.totalCA ?? EMPTY}</td>
-                        <td className="px-2 py-2.5 text-center font-mono text-text-muted tabular-nums">{row?.totalCR ?? EMPTY}</td>
+                        <td className="px-2 py-2.5 text-center font-mono text-text-muted tabular-nums">{row?.runs || EMPTY}</td>
                         <td className="px-3 py-2.5 text-center">
                           {isBye ? (
                             <span className="inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full">
                               BYE
                             </span>
                           ) : (
-                            <span className="text-[10px] text-text-muted">Juega</span>
+                            <span className="text-[10px] text-text-muted">{round||(row?.reason?'No avanza':'Pendiente')}</span>
                           )}
                         </td>
                       </tr>

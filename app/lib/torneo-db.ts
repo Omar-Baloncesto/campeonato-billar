@@ -1,4 +1,5 @@
 import 'server-only';
+import {refreshStandings} from './recalcular';
 import {effective,excluded} from './wo';
 import {cache} from 'react';
 import {cookies} from 'next/headers';
@@ -37,9 +38,14 @@ export async function selectedCategory(value?:string|null):Promise<Category>{
 export async function readState(c:Category):Promise<State>{
   const {book,...state}=await rpc<State&{book:Book}>('panel',{c,vista:'admin'});
   if(!book?.__torneo)throw Error('Falta la plantilla de billar.');
+  if(state.id)refreshStandings(book);
   return {...state,sections:Object.entries(book).map(([name,rows])=>({name,rows,version:state.revision}))};
 }
-export const current=cache(async()=>rpc<{book:Book|null;category:Category;active:State['active'];title:string;mode:string}>('panel',{c:await selectedCategory(),vista:'publico'}));
+export const current=cache(async()=>{
+  const state=await rpc<{book:Book|null;category:Category;active:State['active'];title:string;mode:string}>('panel',{c:await selectedCategory(),vista:'publico'});
+  if(state.book)refreshStandings(state.book);
+  return state;
+});
 export async function rowsFor(name:string, range?:string):Promise<string[][]> {
   const book=(await current()).book;
   const rows=book?.[name]||[];

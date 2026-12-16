@@ -1,4 +1,4 @@
-import { fetchGroups, fetchConfig } from '../lib/sheets';
+import { fetchGroups, fetchConfig, fetchEliminationMatches } from '../lib/sheets';
 import GruposClient from './GruposClient';
 
 // ISR: la página se regenera cada 15 s como mucho, y al instante
@@ -6,9 +6,9 @@ import GruposClient from './GruposClient';
 export const revalidate = 15;
 
 export default async function GruposPage() {
-  const [{ groups, ranking }, config] = await Promise.all([
+  const [{ groups, ranking }, config, bracket] = await Promise.all([
     fetchGroups(),
-    fetchConfig(),
+    fetchConfig(),fetchEliminationMatches(),
   ]);
-  return <GruposClient groups={groups} ranking={ranking} config={config} />;
+  return <GruposClient first={bracket.filter(m=>m.round===1)} groups={groups} ranking={ranking} config={config} />;
 }

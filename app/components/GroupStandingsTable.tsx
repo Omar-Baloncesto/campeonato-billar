@@ -155,8 +155,8 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
                 <th className={`${SEP} px-2 py-1.5 font-semibold`} colSpan={n + 1}>
                   Puntos
                 </th>
-                <th className={`${SEP} px-2 py-1.5 font-semibold`} colSpan={3}>
-                  Por partido · Gral
+                <th className={`${SEP} px-2 py-1.5 font-semibold`} colSpan={4}>
+                  Promedio y clasificación
                 </th>
               </tr>
 
@@ -194,18 +194,9 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
                 ))}
                 <th className="px-2 py-2 text-center font-bold text-text-primary">TOTAL</th>
 
-                <th
-                  className={`${SEP} px-2 py-2 text-center font-normal`}
-                  title="Puntos ÷ partidos del grupo. Iguala grupos de distinto tamaño."
-                >
-                  PTS&nbsp;x&nbsp;P
-                </th>
-                <th
-                  className="px-2 py-2 text-center font-normal"
-                  title={`${group.differentialLabel} ÷ partidos del grupo`}
-                >
-                  VENT&nbsp;x&nbsp;P
-                </th>
+                <th className={SEP} title="Entradas reales">Ent</th>
+                <th className="px-2" title="Carambolas divididas entre entradas">Prom</th>
+                <th className="px-2" title="Series mayores registradas">Series</th>
                 <th className="px-2 py-2 text-center font-semibold" title="Puesto en la clasificación general del torneo">
                   Clasif
                 </th>
@@ -214,7 +205,7 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
 
             <tbody>
               {rows.map(s => {
-                const clasifica = ordenCalculado && s.groupOrder <= 2;
+                const clasifica = ordenCalculado && !s.reason && s.groupOrder <= 2;
                 return (
                   <tr
                     key={`${s.position}-${s.player}`}
@@ -233,6 +224,7 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
                     </td>
                     <td className={`${stickyName} px-3 py-2 font-semibold text-text-primary whitespace-nowrap`}>
                       {s.player}
+                      {(s.reason||s.tie)&&<div className="text-xs text-text-muted">{s.reason||s.tie}</div>}
                     </td>
 
                     {idx.map(i => (
@@ -265,10 +257,12 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
                     </td>
 
                     <td className={`${SEP} px-2 py-2 text-center font-mono tabular-nums text-text-muted/80 italic`}>
-                      {n > 0 ? fmtAvg(s.totalPts / n) : EMPTY}
+                      {s.entries||EMPTY}
                     </td>
                     <td className="px-2 py-2 text-center font-mono tabular-nums text-text-muted/80 italic">
-                      {n > 0 ? fmtAvg(s.differential / n) : EMPTY}
+                      {fmtAvg(s.average)}
+                    </td>
+                    <td className="px-2 text-center font-mono">{s.runs||EMPTY}
                     </td>
                     <td className="px-2 py-2 text-center font-mono text-text-muted tabular-nums">
                       {s.generalClassification || EMPTY}
