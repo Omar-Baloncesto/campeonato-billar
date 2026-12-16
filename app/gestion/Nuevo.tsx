@@ -1,7 +1,7 @@
 'use client';
-import {useState,useLayoutEffect,useEffect,useSyncExternalStore} from 'react';
+import {useRef,useState,useLayoutEffect,useEffect,useSyncExternalStore} from 'react';
 import type {Book} from '../lib/gestion-model';
-import {type Setup,type Match,type Entry,type Category,pairLevels,categories,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
+import {type Setup,type Match,type Entry,type Category,pairLevels,categories,norm,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
 import {balanced,bucketsFor,suggested} from '../lib/distribucion';
 import {matches,start} from '../lib/formato';
 import type {DraftStore} from './borrador';
@@ -78,20 +78,30 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
   const people=s.teams.flatMap(t=>pair?[t.name,t.partner]:[t.name]);
   const pending=list.split(pair?/[\n/]/:/\n/).map(v=>v.trim()).filter(Boolean);
   const odd=pair&&pending.length%2===1;
+  const reserveField=useRef<HTMLSelectElement>(null);
+  const reserveName=s.reserve?.trim()||'';
+  const listedReserve=odd&&reserveName?pending.findIndex(name=>norm(name)===norm(reserveName)):-1;
+  const returning=odd&&!!reserveName&&listedReserve<0;
+  const newPairs=Math.floor((pending.length+Number(returning))/2);
   function move(i:number){go(i);warn('');up();}
   function change(p:Partial<Setup>){
     const reset=p.teams&&p.teams.length!==s.teams.length||p.size!==undefined&&p.size!==s.size;
     set({...s,...p,...(reset?{groupCount:undefined,assignment:undefined}:{})});warn('');
   }
   function edit(i:number,p:Partial<Entry>){change({teams:s.teams.map((t,j)=>i===j?{...t,...p}:t)});}
-  function paste(random:boolean){
-    let arr=pending.slice(),reserve=s.reserve;
-    const returning=odd&&!!reserve?.trim();
-    if(!arr.length)return warn('Escribe los nombres para añadirlos.');
-    if(odd&&reserve?.trim()){arr.unshift(reserve.trim());reserve='';}
+  // Construye la inscripción completa antes de cambiar el borrador o vaciar la lista.
+  function withPending(random:boolean):Setup{
+    let arr=pending.slice(),reserve=reserveName;
+    if(!arr.length)throw Error('Escribe los nombres para añadirlos.');
+    if(returning){arr.unshift(reserve);reserve='';}
     else if(odd){
-      if(!pick)return warn('Elige a la persona que quedará como suplente.');
-      reserve=arr.splice(+pick-1,1)[0];
+      const index=listedReserve>=0?listedReserve:Number(pick)-1;
+      if(!Number.isInteger(index)||index<0||index>=arr.length){
+        reserveField.current?.closest('details')?.setAttribute('open','');
+        reserveField.current?.focus();
+        throw Error('Elige un suplente para completar las parejas. La lista se conserva.');
+      }
+      reserve=arr.splice(index,1)[0];
     }
     if(random)arr=shuffle(arr);
     const teams=s.teams.slice();
@@ -104,7 +114,16 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       }
       teams.push(t);
     }
-    change({teams,reserve,reserveCategory:odd?undefined:s.reserveCategory});write('');choose('');
+    const added=teams.length-s.teams.length;
+    return {...s,teams,reserve,reserveCategory:odd&&listedReserve<0?undefined:s.reserveCategory,
+      assignment:s.assignment?.concat(Array(added).fill(0)),
+      groupCount:added&&!s.assignment?undefined:s.groupCount};
+  }
+  function paste(random:boolean){
+    try{
+      const next=withPending(random);
+      set(next);write('');choose('');warn('');
+    }catch(e){warn((e as Error).message);}
   }
   function load(){
     if((s.teams.length||list.trim()||s.reserve)&&!confirm('¿Reemplazar el borrador de inscritos por la lista actual?'))return;
@@ -152,16 +171,17 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
   }
   function prepare(){
     try{
-      if(pending.length)throw Error('Añade la lista pendiente o vacía el cuadro de nombres antes de continuar.');
-      const teams=s.teams.map(t=>({...t,name:t.name.trim(),partner:t.partner.trim()})),reserve=s.reserve?.trim()||'';
+      const next=pending.length?withPending(false):s;
+      const teams=next.teams.map(t=>({...t,name:t.name.trim(),partner:t.partner.trim()})),reserve=next.reserve?.trim()||'';
       if(teams.length<2)throw Error('Se necesitan al menos dos '+unit+'.');
       if(pair&&teams.some(t=>!t.name||!t.partner))throw Error('Completa las dos personas de cada pareja. Para una persona sin compañero usa Suplente.');
       if(pair&&teams.some(t=>!Number.isInteger(t.goal)||t.goal<1||t.goal>999))throw Error('Indica una meta de 1 a 999 carambolas para cada pareja.');
-      const groupCount=s.groupCount??suggested(teams.length,s.size);
-      const setup={...s,title:s.title.trim(),teams,groupCount,reserve};
+      const groupCount=next.groupCount??suggested(teams.length,next.size);
+      const setup={...next,title:next.title.trim(),teams,groupCount,reserve};
       validate(setup);
-      unique([...people,...(reserve?[reserve]:[])]);
-      set(setup);move(3);
+      const names=teams.flatMap(t=>pair?[t.name,t.partner]:[t.name]);
+      unique([...names,...(reserve?[reserve]:[])]);
+      set(setup);write('');choose('');move(3);
     }catch(e){warn((e as Error).message);}
   }
   async function draw(random:boolean,publish=false){
@@ -210,12 +230,12 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       </div>
       <p>Con la lista completa podrás elegir cuántos grupos formar y repartir los inscritos de forma automática o manual. Se programa una mesa por grupo.</p>
       <div className="mg-actions"><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time||!Number.isSafeInteger(s.size)||s.size<2} onClick={()=>{try{scheduleDays(s);move(2);}catch(e){warn((e as Error).message);}}}>Inscribir {unit} →</button></div></>}
-    {step===2&&<><div className="mg-top"><h2>{s.teams.length} {unit} {pair&&s.reserve?.trim()?' · 1 suplente':''}</h2><button onClick={load}>Cargar lista anterior</button></div>
+    {step===2&&<><div className="mg-top"><h2>{!s.teams.length&&pending.length?pending.length+' en la lista':s.teams.length+' '+unit}{pair&&reserveName?' · 1 suplente':''}</h2><button onClick={load}>Cargar lista anterior</button></div>
       {metas}
       <details open={!s.teams.length||!!list}><summary>Añadir varios de una vez</summary>
         <textarea rows={4} aria-label="Lista de nombres" placeholder={pair?'Un nombre por línea o dos nombres separados por /':'Un jugador por línea'} value={list} onChange={e=>{write(e.target.value);choose('');warn('');}}/>
-        {odd&&(s.reserve?.trim()?<p>Se incluirá a {s.reserve} en esta tanda para completar las parejas.</p>:<label>{pending.length} personas · Elige un suplente
-          <select aria-label="Elegir suplente" value={pick} onChange={e=>{choose(e.target.value);warn('');}}><option value="">Selecciona un nombre</option>
+        {odd&&(reserveName?<p>{returning?'Se incluirá a '+reserveName+' en esta tanda para completar las parejas.':reserveName+' se mantendrá como suplente.'}</p>:<label>{pending.length} personas · Elige un suplente
+          <select ref={reserveField} aria-label="Elegir suplente" value={pick} onChange={e=>{choose(e.target.value);warn('');}}><option value="">Selecciona un nombre</option>
             {pending.map((v,i)=><option value={i+1} key={i}>{v}</option>)}</select></label>)}
         <div className="mg-actions"><button onClick={()=>paste(false)}>{pair?'Formar en orden':'Añadir lista'}</button>
         {pair&&<button onClick={()=>paste(true)}>Sortear parejas</button>}</div>
@@ -242,10 +262,17 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       </div>)}</div>
       <div className="mg-top"><button onClick={()=>{change({teams:[...s.teams,entry()]});requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.org-roster .org-entry:last-child input')?.focus());}}>+ Añadir {pair?'pareja':'jugador'}</button>
         {pair&&s.teams.length>1&&<button onClick={remix}>Mezclar integrantes</button>}</div>
+      {pending.length>0&&<p role="status">{pair
+        ?(odd&&!reserveName&&!pick?'Elige un suplente. ':'')+'Al continuar se '+(newPairs===1?'formará 1 pareja':'formarán '+newPairs+' parejas')+' en el orden de la lista. Para mezclarlas, pulsa «Sortear parejas» antes de continuar.'
+        :'Al continuar se añadirán los nombres de la lista.'}</p>}
       <div className="mg-actions"><button onClick={()=>move(1)}>Atrás</button>
       <button className="mg-main" onClick={prepare}>Conformar grupos →</button></div></>}
     {(step===3||step===4&&!dates)&&<details><summary>Meta por categoría</summary>{metas}</details>}
     {step===3&&<details><summary>Editar días de juego</summary><Days value={s} change={change}/></details>}
+    {step===3&&pair&&<details><summary>Revisar parejas y metas · {s.teams.length}</summary>
+      <div className="org-roster">{s.teams.map((t,i)=><div className="org-side" key={i}><strong>{i+1}. {nameOf(t)}</strong><span>{levelFor(s,t)} · Meta {t.goal}</span></div>)}</div>
+      <button onClick={()=>move(2)}>Editar parejas y categorías</button>
+    </details>}
     {step===3&&<Grupos setup={s} busy={busy} change={change} back={()=>move(2)} preview={draw}/>}
     {step===4&&dates&&<Dias initial={s} games={preview.map(m=>{
       const override=s.overrides?.[m.stage+m.index];
