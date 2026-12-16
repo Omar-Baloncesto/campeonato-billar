@@ -1,5 +1,6 @@
 import {change,numbers,rename,type Book,type Edit} from './gestion-model';
 import {blanks,manual} from './competencia';
+import {absentSide,settled} from './wo';
 const fmt=(v:number)=>v.toFixed(3).replace('.',',');
 const pct=(v:number)=>(100*v).toFixed(1).replace('.',',')+'%';
 const ratio=(n:string,d:string)=>n!==''&&n!=null&&d!==''&&d!=null?fmt(+d?+n/+d:0):'';
@@ -72,7 +73,7 @@ export function groups(book:Book){
     const first=bracket.filter(r=>r[0]==='1');
     first.forEach((r,i)=>{
       const a=ready?stats[i]?.name||'BYE':'',b=ready?stats[first.length*2-1-i]?.name||'BYE':first.length*2-i>stats.length?'BYE':'';
-      if((a!==r[2]||b!==r[6])&&(r[4]||r[8]))throw Error('La corrección cambiaría un cruce jugado. Anula primero los resultados afectados desde la última ronda.');
+      if((a!==r[2]||b!==r[6])&&settled(r))throw Error('La corrección cambiaría un cruce resuelto. Anula primero los resultados afectados desde la última ronda.');
       r[2]=a;r[6]=b;
     });
     book.RankingFinal.length=2;
@@ -80,7 +81,7 @@ export function groups(book:Book){
     knockout(book);
     return;
   }
-  if(!bracket.some(r=>r[4]||r[8]) && stats.length){
+  if(!bracket.some(settled) && stats.length){
     const first=bracket.filter(r=>r[0]==='1');
     first.forEach((r,i)=>{r[2]=stats[i]?.name||'BYE';r[6]=stats[2*first.length-1-i]?.name||'BYE';});
     knockout(book);
@@ -99,10 +100,14 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
     matches.forEach((r,i)=>{
       if(round>1){
         const left=previous[i]?.[10]||'',right=previous[previous.length-i-1]?.[10]||'';
-        if((r[2]!==left||r[6]!==right)&&(r[4]||r[8]))throw Error('El cambio altera un cruce ya jugado. Primero retira el resultado de la ronda posterior.');
+        if((r[2]!==left||r[6]!==right)&&settled(r))throw Error('El cambio altera un cruce ya resuelto. Primero anula el resultado de la ronda posterior.');
         r[2]=left;r[6]=right;
       }
-      if(edited===r){
+      const absent=absentSide(r);
+      if(absent){
+        if(!real(r[2])||!real(r[6]))throw Error('El W.O. requiere dos participantes definidos.');
+        for(const col of [3,4,5,7,8,9])r[col]='';
+      }else if(edited===r){
         if(before?.[3]!==r[3]||before?.[4]!==r[4])r[5]=ratio(r[4],r[3]);
         if(before?.[7]!==r[7]||before?.[8]!==r[8])r[9]=ratio(r[8],r[7]);
       }
@@ -110,7 +115,7 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
       r[12]=goals.get(r[6])||'';
       const gap=(+r[11]&&+r[12]?+r[4]*+r[12]- +r[8]*+r[11]:+r[4]- +r[8])||+r[4]*+r[7]- +r[8]*+r[3];
       r[10]=!r[2]||!r[6]||(!real(r[2])&&!real(r[6]))?'':r[6]==='BYE'?r[2]:r[2]==='BYE'?r[6]:
-        !has(r,4,8)?'':gap>=0?r[2]:r[6];
+        absent==='A'?r[6]:absent==='B'?r[2]:!has(r,4,8)?'':gap>=0?r[2]:r[6];
     });
     previous=matches;
   }
@@ -121,22 +126,26 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
   const ranked=roster.map(p=>{
     const name=p[1],games=gamesByName.get(name)||[];
     const round=Math.max(0,...games.map(r=>+r[0]));
-    let car=0,entries=0,metas=0,played=0,wins=0;
+    let car=0,entries=0,metas=0,played=0,wins=0,walkovers=0;
     for(const r of games){
+      if(absentSide(r)){walkovers++;if(r[10]===name)wins++;continue;}
       if(!real(r[2])||!real(r[6])||!(+r[3]>0&&+r[7]>0))continue;
       played++;if(r[10]===name)wins++;
       const a=r[2]===name;
       car+=+r[a?4:8];entries+=+r[a?3:7];metas+=+r[a?11:12];
     }
-    const label=final===name?'CAMPEÓN':wins===played?'EN JUEGO':round===max?'SUBCAMPEÓN':labels[max-round]||'Ronda '+round;
-    const order=final===name?max+1:round+(wins===played ? 0.5 : 0);
+    const active=wins===played+walkovers;
+    const label=final===name?'CAMPEÓN':active?'EN JUEGO':round===max?'SUBCAMPEÓN':labels[max-round]||'Ronda '+round;
+    const order=final===name?max+1:round+(active ? 0.5 : 0);
     const seed=seeds.get(name)??-1;
-    return {name,category:p[2],label,order,car,entries,played,wins,round,seed,avg:entries?car/entries:0,performance:metas?car/metas:0};
+    return {name,category:p[2],label,order,car,entries,played,wins,round,seed,walkovers,avg:entries?car/entries:0,performance:metas?car/metas:0};
   }).filter(p=>p.round).sort((a,b)=>b.order-a.order||b.performance-a.performance||b.avg-a.avg||a.seed-b.seed);
   ranked.forEach((p,i)=>{
     const r=ranking[i+2]??=[];
-    r.splice(0,9,String(i+1),p.name,p.category,p.label,pct(p.performance),fmt(p.avg),String(p.played),String(p.car),String(p.entries));
+    const noStats=p.walkovers>0&&!p.played;
+    r.splice(0,9,String(i+1),p.name,p.category,p.label,noStats?'':pct(p.performance),noStats?'':fmt(p.avg),String(p.played),String(p.car),String(p.entries));
     if(p.seed>=2)ranking[p.seed].splice(16,10,p.category,p.label,...[p.performance,p.avg,p.played,p.car,p.entries,p.order,p.round,p.wins].map(n=>String(+n.toPrecision(10)).replace('.',',')));
+    if(noStats&&p.seed>=2)ranking[p.seed][18]=ranking[p.seed][19]='';
   });
   if(ranking[1]) ranking[1][27]=final||'';
 }
@@ -186,6 +195,11 @@ export function apply(book:Book,edit:Edit){
   }
   if(s==='Eliminación Simple'&&numeric(before.length?before:r)){
     if(!r.length)throw Error('Para anular un resultado, vacía carambolas y entradas de los dos jugadores.');
+    if(r[15]&&!absentSide(r))throw Error('En W.O. indica A o B según quién faltó.');
+    if(absentSide(r)&&[3,4,7,8].some(c=>r[c]))throw Error('El W.O. se guarda sin carambolas ni entradas. Usa Registrar o Editar en el panel del campeonato.');
+    // Una reprogramación debe conservar los marcadores históricos importados con cero entradas.
+    const scoreChanged=[3,4,7,8].some(c=>before[c]!==r[c]);
+    if(scoreChanged&&!absentSide(r)&&[3,7].some(c=>r[c]&&+r[c]===0))throw Error('Las entradas deben ser positivas. Para una ausencia, selecciona W.O. en Tipo de resultado.');
     numbers(r,[0,1,3,4,7,8]);
     if(before.length&&[0,1,2,6].some(j=>before[j]!==r[j]))throw Error('El cuadro determina los participantes y la ronda.');
     if([3,4,7,8].some(c=>r[c])&&(!has(r,3,4,7,8)||!real(r[2])||!real(r[6])))throw Error('Comprueba los participantes, carambolas y entradas.');

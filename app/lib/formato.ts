@@ -3,6 +3,7 @@ import {type Setup,type Result,type Match,unique,validate,integer,nameOf,slot,ro
 import {groups,apply} from './recalcular';
 import {roundNameFor} from './rounds';
 import {bucketsFor,headers} from './distribucion';
+import {absentSide,settled} from './wo';
 
 export function start(b:Book,s:Setup,id:string){
   validate(s);
@@ -89,11 +90,12 @@ export function matches(b:Book):Match[]{
       if(!Number(r[0])||r[2]==='BYE'||r[6]==='BYE')return;
       const f=fixtures.get(r[0]+'-'+r[1]);
       const scores=[r[group?3:4]||'',r[group?7:8]||''];
+      const absent=group?(r[11]==='SI'?(r[3]==='1'?'B':r[7]==='1'?'A':'AB'):''):absentSide(r);
       out.push({stage,index,label:(group?'Grupo '+r[0]:roundNameFor(2**(max-Number(r[0])),+r[0]))+' · '+r[1],
         home:r[2],away:r[6],scores,goals:group?r.slice(12,14):r.slice(11,13),
         points:[[scores[0],r[group?4:3]||''],[scores[1],r[group?8:7]||'']],
         date:(group?f?.[6]:r[13])||'',time:(group?f?.[7]:r[14])||'',
-        done:scores.every(Boolean),blocked:!r[2]||!r[6],absent:group&&r[11]==='SI'?(r[3]==='1'?'B':r[7]==='1'?'A':'AB'):''});
+        done:!!absent||scores.every(Boolean),blocked:!r[2]||!r[6],absent});
     });
   }
   return out;
@@ -104,13 +106,15 @@ export function result(b:Book,x:Result){
   if(!match)throw Error('No se encontró el partido.');
   const group=x.stage==='Grupos',section=group?'RESULTADOS':'Eliminación Simple';
   const row=[...b[section][x.index]];
-  const [a,c]=x.clear?[['',''],['','']]:x.points;
-  const played=!!(a[0]||a[1]||c[0]||c[1]||x.absent);
+  const absent=x.clear?'':x.absent;
+  if(!group&&!['','A','B'].includes(absent))throw Error('En eliminación elige un solo ausente para definir quién avanza.');
+  const [a,c]=x.clear||absent?[['',''],['','']]:x.points;
+  const played=!!(a[0]||a[1]||c[0]||c[1]||absent);
   if(match.blocked&&played)throw Error('Antes deben definirse los participantes.');
   if(!x.clear&&match.done&&!played)throw Error('Usa Anular marcador para retirar el resultado.');
   if(!x.clear&&!x.absent&&played&&(!a[0]||!c[0]||!+a[1]||!+c[1]))throw Error('Indica carambolas y entradas de los dos participantes.');
   const date=dateText(x.date);
-  if(!group&&played&&!x.clear&&+a[0]*(+row[12]||1)===+c[0]*(+row[11]||1)&&+a[0]*+c[1]===+c[0]*+a[1])throw Error('El partido está empatado. Completa el desempate para avanzar.');
+  if(!group&&played&&!absent&&+a[0]*(+row[12]||1)===+c[0]*(+row[11]||1)&&+a[0]*+c[1]===+c[0]*+a[1])throw Error('El partido está empatado. Completa el desempate para avanzar.');
   if(group){
     if(!['','A','B','AB'].includes(x.absent))throw Error('Ausencia no válida.');
     const f=b.FIXTURE_GRUPOS.findIndex(r=>r[0]===row[0]&&r[1]===row[1]);
@@ -122,6 +126,8 @@ export function result(b:Book,x:Result){
     row[3]=a[0];row[4]=a[1];row[7]=c[0];row[8]=c[1];row[11]=x.clear?'':x.absent;
   }else{
     row[3]=a[1];row[4]=a[0];row[7]=c[1];row[8]=c[0];
+    if(absent)row[15]=absent;
+    else if(absentSide(row))row.splice(15,1);
     if(x.date!==toISO(match.date))row[13]=date;
     if(x.time!==time24(match.time))row[14]=x.time;
   }
@@ -131,5 +137,5 @@ export function champion(b:Book){return b['Eliminación Simple'].filter(r=>Numbe
 export function podium(b:Book){return (b.RankingFinal[2]?.[1]?b.RankingFinal:b.RankingGrupos).slice(2).filter(r=>r[1]).map(r=>[r[1],b.RankingFinal[2]?.[1]?r[3]:r[5]+' pts']);}
 export function sync(b:Book){
   if(manual(b))return;
-  if(b.RESULTADOS.slice(1).some(r=>r[10]==='SIN JUGAR')&&b['Eliminación Simple'].some(r=>Number(r[0])&&(r[4]||r[8])))throw Error('Anula primero los resultados de eliminación que dependen de este partido.');
+  if(b.RESULTADOS.slice(1).some(r=>r[10]==='SIN JUGAR')&&b['Eliminación Simple'].some(r=>Number(r[0])&&settled(r)))throw Error('Anula primero los resultados de eliminación que dependen de este partido.');
 }

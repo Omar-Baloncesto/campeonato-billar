@@ -55,6 +55,7 @@ export default function Gestion(){
   const meta=sections[section];
   const width=Math.max(meta.width,...rows.map(r=>r.length));
   const titles=Array.from({length:width},(_,i)=>meta.fields?.[i]||rows[meta.header-1]?.[i]||column(i));
+  if(section==='Eliminación Simple')titles[15]='W.O. · Ausente A o B';
   const automatic=draft?.row?calculated(section,draft.index,draft.row):[];
   const filtered=rows.map((r,i)=>({r,i})).filter(({r,i})=>i!==meta.header-1&&r.some(Boolean)&&normal(r.join(' ')).includes(normal(search)));
   function open(index:number){
@@ -113,6 +114,7 @@ export default function Gestion(){
           <button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>
         </div>
         {section==='RESULTADOS'&&<p className="mg-hint">Para registrar una ausencia, escribe A, B o AB en W.O. según quién faltó. Borra el campo para anular el W.O.</p>}
+        {section==='Eliminación Simple'&&<p className="mg-hint">Para un W.O. vuelve al campeonato y selecciona quién faltó en Tipo de resultado. En esta tabla puedes indicar A o B en la columna P dejando carambolas y entradas vacías.</p>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
           onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
         <div className="mg-table"><table>

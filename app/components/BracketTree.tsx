@@ -80,13 +80,14 @@ function flatten(root: Node | null): Node[] {
 }
 
 function Slot({
-  name, carambolas, pct, isWinner, isBye, showPct,
+  name, carambolas, pct, isWinner, isBye, showPct, walkover,
 }: {
   name: string;
   carambolas: number | null;
   pct: number | null;
   isWinner: boolean;
   isBye: boolean;
+  walkover: boolean;
   showPct: boolean;
 }) {
   return (
@@ -114,7 +115,7 @@ function Slot({
         </span>
       )}
       <span className={`font-mono text-[11px] w-5 text-right ${isWinner ? 'text-emerald-400 font-bold' : 'text-text-muted/70'}`}>
-        {isBye ? '' : fmtInt(carambolas)}
+        {isBye ? '' : walkover&&isWinner?'W.O.':fmtInt(carambolas)}
       </span>
     </div>
   );
@@ -153,6 +154,7 @@ function MatchCard({ node, showPct, isFinal = false }: { node: Node; showPct: bo
         carambolas={m.carambolasA}
         pct={m.pctA}
         isWinner={winnerA}
+        walkover={m.status==='walkover'&&!m.isBye}
         isBye={m.playerA.toUpperCase() === 'BYE'}
         showPct={showPct}
       />
@@ -161,6 +163,7 @@ function MatchCard({ node, showPct, isFinal = false }: { node: Node; showPct: bo
         carambolas={m.carambolasB}
         pct={m.pctB}
         isWinner={winnerB}
+        walkover={m.status==='walkover'&&!m.isBye}
         isBye={m.isBye}
         showPct={showPct}
       />

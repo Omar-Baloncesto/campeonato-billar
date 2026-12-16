@@ -11,6 +11,7 @@
 
 import { cell, num, numOrNull, pctOrNull, normalizeKey, normalizeName, isPlayerName } from './csv';
 import { roundNameFor } from './rounds';
+import { absentSide } from './wo';
 import type {
   TournamentConfig, Player, GroupResult, GroupData,
   RankedPlayer, EliminationMatch, RankingFinalRow, RankingGroupRow,
@@ -409,7 +410,7 @@ export function parseElimination(rows: string[][], targets?: Map<string, number>
     const winner = cell(row, 10);
 
     let status: MatchStatus;
-    if (isBye) status = 'walkover';
+    if (isBye || absentSide(row)) status = 'walkover';
     else if (carambolasA === null || carambolasB === null) status = 'pending';
     else if (winner.toUpperCase() === 'EMPATE') status = 'draw';
     else status = 'played';

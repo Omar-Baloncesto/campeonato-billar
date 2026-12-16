@@ -109,6 +109,9 @@ function MatchBox({ match, showPct }: { match: EliminationMatch; showPct: boolea
           isWinner={winnerB} showPct={showPct}
         />
       </div>
+      {match.status==='walkover'&&!match.isBye&&(
+        <p className="text-xs mt-2 px-1"><strong>W.O. · Gana {match.winner}</strong> · Sin promedio de partida.</p>
+      )}
       {decidedByHandicap && (
         <p className="text-[10px] text-text-muted/70 mt-2 px-1 leading-snug">
           Pasa <span className="text-emerald-400 font-semibold">{match.winner}</span> con menos
@@ -242,7 +245,7 @@ export default function EliminacionClient({
   );
 
   const realMatches = matches.filter(m => !m.isBye);
-  const playedMatches = realMatches.filter(m => m.status === 'played').length;
+  const playedMatches = realMatches.filter(m => m.status === 'played'||m.status==='walkover').length;
   const bracketSize = rounds.length ? matches.filter(m => m.round === firstRound).length * 2 : 0;
   const totalPlayers = bracketSize - byes.length;
 
@@ -279,7 +282,7 @@ export default function EliminacionClient({
             </h2>
             <p className="text-sm text-text-muted mt-1">
               Cuadro de {bracketSize} · {totalPlayers} jugadores · {rounds.length} rondas ·{' '}
-              {playedMatches} de {realMatches.length} partidos jugados
+              {playedMatches} de {realMatches.length} partidos resueltos
             </p>
           </div>
 
@@ -317,7 +320,7 @@ export default function EliminacionClient({
             {(roundFilter === 'all' ? rounds : [Number(roundFilter)]).map(round => {
               const real = matches.filter(m => m.round === round && !m.isBye);
               if (real.length === 0) return null;
-              const done = real.filter(m => m.status === 'played').length;
+              const done = real.filter(m => m.status === 'played'||m.status==='walkover').length;
 
               return (
                 <div key={round} className="mb-8">
@@ -326,7 +329,7 @@ export default function EliminacionClient({
                       {roundNames[round]}
                     </h3>
                     <span className="text-[11px] text-text-muted">
-                      {done} de {real.length} partido{real.length !== 1 ? 's' : ''} jugado{done !== 1 ? 's' : ''}
+                      {done} de {real.length} partido{real.length !== 1 ? 's' : ''} resuelto{real.length !== 1 ? 's' : ''}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

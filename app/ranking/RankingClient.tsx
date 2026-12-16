@@ -70,6 +70,7 @@ export default function RankingClient({
           ) : (
             <TablaRankingFinal
               filas={rankingFinal}
+              grupos={rankingGroups}
               roundNames={roundNames}
               byName={byName}
             />
@@ -391,10 +392,12 @@ function TablaRankingGrupos({
 
 function TablaRankingFinal({
   filas,
+  grupos,
   roundNames,
   byName,
 }: {
   filas: RankingFinalRow[];
+  grupos: RankingGroupRow[];
   roundNames: Record<number, string>;
   byName: Map<string, Player>;
 }) {
@@ -423,6 +426,7 @@ function TablaRankingFinal({
 
   // La hoja nueva trae la etiqueta de hasta dónde llegó; la vieja no.
   const detalle = filas.some(r => !!r.reachedLabel);
+  const groupTotals = new Map(grupos.map(g=>[g.player,g]));
 
   const roundLabel = (round: number) => {
     const name = roundNames[round];
@@ -471,8 +475,8 @@ function TablaRankingFinal({
                   </th>
                   <th
                     className={`${SEP} px-2 py-1.5 text-center text-amber-400 bg-amber-400/[0.08] whitespace-nowrap`}
-                    colSpan={3}
-                    title="Cómo jugó. Estos números NO influyen en el puesto."
+                    colSpan={4}
+                    title="Estadísticas informativas del campeonato"
                   >
                     <span className="sm:hidden">No ordena</span>
                     <span className="hidden sm:inline">Cómo jugó · no ordena</span>
@@ -497,11 +501,12 @@ function TablaRankingFinal({
                     <th className="px-2 py-3 text-center" title="Carambolas ÷ entradas de toda la eliminación">
                       Prom
                     </th>
-                    <th className={`${SEP} px-2 py-3 text-center`} title="Partidas jugadas. Los BYE no cuentan.">
+                    <th className={`${SEP} px-2 py-3 text-center`} title="Partidas disputadas en eliminación. Se excluyen los pases libres y los W.O.">
                       Partidas
                     </th>
                     <th className="px-2 py-3 text-center" title="Carambolas hechas en toda la eliminación">Car</th>
                     <th className="px-2 py-3 text-center" title="Entradas jugadas en toda la eliminación">Ent</th>
+                    <th className="px-2 py-3 text-center" title="Carambolas entre entradas de grupos y eliminación, sin W.O.">Prom. general</th>
                   </>
                 ) : (
                   <>
@@ -516,6 +521,9 @@ function TablaRankingFinal({
               {filas.map((r, i) => {
                 const p = byName.get(normalize(r.player));
                 const category = r.category || p?.category || '';
+                const group = groupTotals.get(r.player);
+                const innings = (group?.entries??0)+(r.entries??0);
+                const general = innings?((group?.carambolas??0)+(r.carambolas??0))/innings:null;
                 // Los bloques son «hasta dónde llegó»: sin separarlos, el
                 // rendimiento parece desordenado cuando en realidad solo
                 // desempata DENTRO de cada bloque.
@@ -529,7 +537,7 @@ function TablaRankingFinal({
                   <Fragment key={`${r.ranking}-${r.player}`}>
                   {abreBloque != null && i > 1 && (
                     <tr className="border-t border-border-light">
-                      <td colSpan={9} className="p-0">
+                      <td colSpan={10} className="p-0">
                         <div className="sticky left-0 w-fit px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] text-text-muted/70 whitespace-nowrap">
                           {abreBloque.toUpperCase() === 'EN JUEGO'
                             ? 'Siguen en carrera'
@@ -566,7 +574,7 @@ function TablaRankingFinal({
                           {fmtPct(r.performance)}
                         </td>
                         <td className="px-2 py-3 text-center font-mono text-text-primary tabular-nums">
-                          {fmtAvg(r.average)}
+                          {fmtAvg(r.entries?r.average:null)}
                         </td>
                         <td className={`${SEP} px-2 py-3 text-center font-mono text-text-muted/70 italic tabular-nums`}>
                           {r.matches ?? EMPTY}
@@ -577,6 +585,7 @@ function TablaRankingFinal({
                         <td className="px-2 py-3 text-center font-mono text-text-muted/70 italic tabular-nums">
                           {r.entries ?? EMPTY}
                         </td>
+                        <td className="px-2 py-3 text-center font-mono tabular-nums">{fmtAvg(general)}</td>
                       </>
                     ) : (
                       <>
@@ -605,8 +614,8 @@ function TablaRankingFinal({
 
       {detalle && (
         <div className="bg-bg-header px-4 py-2.5 border-t border-border-light text-[11px] text-text-muted leading-relaxed">
-          Todo sale del cuadro de eliminación; la fase de grupos no cuenta aquí. El puesto lo
-          decide:{' '}
+          El promedio general divide el total de carambolas entre las entradas de grupos y eliminación.
+          Los W.O. y los pases libres no aportan carambolas ni entradas. El orden de eliminación se determina por{' '}
           <strong className="text-text-primary font-semibold">hasta dónde llegó</strong> →{' '}
           <strong className="text-text-primary font-semibold">% de su objetivo</strong> → promedio.
           El % son las carambolas que hizo entre las que debía hacer, y es lo que iguala a las dos

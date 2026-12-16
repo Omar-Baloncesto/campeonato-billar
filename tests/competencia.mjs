@@ -100,3 +100,69 @@ test('Más de 300 inscritos, 400 cruces y diez rondas',()=>{
   assert.equal(matches(b).length,1540+1024);
   assert.equal(parseGlobalRanking(b.GRUPOS).length,1025);
 });
+
+const {parseElimination,parseRankingFinal}=require('../app/lib/parsers.ts');
+const {tournamentAverage}=require('../app/lib/wo.ts');
+function score(b,m,absent='',clear=false){
+  result(b,{stage:m.stage,index:m.index,date:toISO(m.date),time:m.time,absent,clear,
+    points:absent?[['1','0'],['0','0']]:[['12','20'],['7','20']]});
+  normalizeRows(b);sync(b);
+}
+for(const mode of ['Individual','Parejas'])for(const side of ['A','B']){
+  test(mode+' · eliminación por W.O. de '+side+' sin promedio asignado',()=>{
+    const b=blank();start(b,setup(4,1,mode),'test');normalizeRows(b);
+    const pending=matches(b).at(-1);
+    assert.throws(()=>score(structuredClone(b),pending,side),/definirse/);
+    for(const m of matches(b).filter(m=>m.stage==='Grupos'))score(b,m);
+    const [first,second]=matches(b).filter(m=>m.stage==='Eliminación');
+    const winner=side==='A'?first.away:first.home;
+    const loser=side==='A'?first.home:first.away;
+    const avg=tournamentAverage(b,winner,-1);
+    assert.ok(avg>0);
+    assert.throws(()=>score(structuredClone(b),first,'AB'),/un solo ausente/);
+    score(b,first,side);
+    const rows=b['Eliminación Simple'];
+    assert.equal(rows[first.index][10],winner);
+    assert.equal(rows[first.index][15],side);
+    assert.ok([3,4,5,7,8,9].every(c=>rows[first.index][c]===''));
+    assert.equal(parseElimination(rows)[0].status,'walkover');
+    assert.equal(parseElimination(rows)[0].averageA,null);
+    assert.equal(tournamentAverage(b,winner,-1),avg);
+    const rank=n=>b.RankingFinal.find(r=>r[1]===n);
+    assert.equal(rank(loser)[3],'Semifinal');assert.equal(rank(winner)[3],'EN JUEGO');
+    assert.deepEqual(rank(winner).slice(4,9),['','','0','0','0']);
+    assert.equal(matches(b).at(-1).home,winner);
+    const state=structuredClone(b);
+    score(b,first,side);assert.deepEqual(b,state);
+    score(b,first,'',true);
+    assert.equal(matches(b).at(-1).home,'');assert.equal(rows[first.index][10],'');
+    score(b,first);
+    assert.equal(rows[first.index][5],'0,600');
+    score(b,first,side);score(b,second);
+    const final=matches(b).at(-1),prior=rank(final.away).slice(4,9);
+    score(b,final,'A');
+    assert.equal(champion(b),final.away);
+    assert.deepEqual(rank(final.away).slice(4,9),prior);
+    assert.equal(rank(final.home)[3],'SUBCAMPEÓN');
+    assert.throws(()=>score(structuredClone(b),first,'',true),/ronda posterior/);
+    assert.throws(()=>score(structuredClone(b),matches(b)[0],'',true),/anula/i);
+    score(b,final,'B');
+    assert.equal(champion(b),final.home);
+    score(b,final,'',true);assert.equal(champion(b),'');
+    score(b,final);assert.equal(champion(b),final.home);
+  });
+}
+test('Un pase libre no es un W.O. y el promedio sin entradas queda vacío',()=>{
+  const b=blank();start(b,setup(3,1),'test');normalizeRows(b);
+  for(const m of matches(b).filter(m=>m.stage==='Grupos'))score(b,m,'A');
+  const rows=b['Eliminación Simple'];
+  const free=parseElimination(rows).find(m=>m.isBye);
+  assert.ok(free);assert.equal(matches(b).length,5);
+  assert.equal(tournamentAverage(b,free.winner,-1),null);
+  const first=matches(b).find(m=>m.stage==='Eliminación');
+  score(b,first,'B');score(b,matches(b).at(-1),'A');
+  assert.equal(tournamentAverage(b,champion(b),-1),null);
+  assert.ok(parseElimination(rows).filter(m=>!m.isBye).every(m=>m.status==='walkover'&&m.averageA===null&&m.averageB===null));
+  b.RankingFinal[1]=['Ranking','Jugador','Categoría','Hasta dónde llegó','% de su objetivo','Promedio','Partidas','Carambolas','Entradas'];
+  assert.equal(parseRankingFinal(b.RankingFinal)[0].average,null);
+});
