@@ -163,7 +163,7 @@ export default function GruposClient({first,
                 {/* La leyenda, una sola vez para toda la página */}
                 <p className="mt-4 px-1 text-[11px] text-text-muted/70 leading-relaxed">
                   La tabla se ordena por puntos, promedio y series mayores. Un W.O. resuelve la partida sin sumar carambolas ni entradas.
-                  En doble W.O. se asignan cero puntos a ambos. Cada uno podrá avanzar si disputó al menos otra partida y sigue habilitado.
+                  En un doble W.O., ambos reciben cero puntos y suman una ausencia cada uno. La segunda ausencia en grupos, individual o doble, implica W.O. general y elimina al participante.
                   La diferencia de objetivos es informativa. Si faltan series o persiste el empate, se conserva el orden de inscripción.
                 </p>
               </>

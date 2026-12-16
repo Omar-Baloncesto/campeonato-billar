@@ -255,22 +255,53 @@ function record(b,m,points,runs=['','']){
   normalizeRows(b);sync(b);
 }
 for(const mode of ['Individual','Parejas']){
-  test(mode+' · dos dobles W.O. y una partida real permiten avanzar',()=>{
+  test(mode+' · dos dobles W.O. excluyen incluso con una partida jugada',()=>{
     const b=blank();start(b,setup(4,1,mode),'wo');normalizeRows(b);
     const games=matches(b).filter(m=>m.stage==='Grupos');
     const name=games[0].home;
-    const mine=games.filter(m=>[m.home,m.away].includes(name));
-    for(const m of games)score(b,m,mine.slice(0,2).includes(m)?'AB':'');
-    assert(!excluded(b).has(name));
-    const avg=mine[2].home===name?0.6:0.35;
-    assert.equal(groupAverage(b,name,-1),avg);
+    const [first,second,played]=games.filter(m=>[m.home,m.away].includes(name));
+    for(const m of games)score(b,m,m===first?'AB':'');
+    const acta=b.RESULTADOS[played.index].slice();
+    const eligible=()=>b['Eliminación Simple'].some(r=>r[2]===name||r[6]===name);
+    assert.ok(eligible());
+    assert.equal(excluded(b,{index:first.index,absent:'AB'}).size,0);
+    assert.deepEqual([...excluded(b,{index:second.index,absent:'AB'})],[name]);
+    assert.equal(groupAverage(b,name,second.index,'AB'),null);
+    score(b,second,'AB');
+    assert.deepEqual([...excluded(b)],[name]);
+    assert.equal(groupAverage(b,name,-1),null);
     const p=parseGroupStandings(b.GRUPOS)[0].standings.find(p=>p.player===name);
-    assert.equal(p.average,avg);assert.equal(p.disputed,1);assert.equal(p.reason,'');
-    const game=matches(b).find(m=>m.stage==='Eliminación'&&[m.home,m.away].includes(name));
-    assert.ok(game);
-    score(b,game,game.home===name?'A':'B');
-    assert.ok(!matches(b).slice(-1).some(m=>[m.home,m.away].includes(name)));
-    assert.equal(groupAverage(b,name,-1),avg);
+    assert.equal(p.totalPts,0);assert.equal(p.disputed,0);assert.equal(p.reason,'W.O. general');
+    assert.equal(eligible(),false);
+    assert.deepEqual(b.RESULTADOS[played.index],acta);
+    score(b,second);
+    assert.ok(eligible());
+    assert.equal(excluded(b).size,0);
+    assert.deepEqual(b.RESULTADOS[played.index],acta);
+    assert.ok(groupAverage(b,name,-1)>0);
+  });
+  test(mode+' · doble W.O. tras una ausencia individual de cada rival excluye a los dos',()=>{
+    const b=blank();start(b,setup(4,1,mode),'wo');normalizeRows(b);
+    const games=matches(b).filter(m=>m.stage==='Grupos');
+    const [both]=games;
+    for(const name of [both.home,both.away]){
+      const first=games.find(m=>m!==both&&[m.home,m.away].includes(name));
+      score(b,first,first.home===name?'A':'B');
+    }
+    assert.equal(excluded(b).size,0);
+    const expected=new Set([both.home,both.away]);
+    assert.deepEqual(excluded(b,{index:both.index,absent:'AB'}),expected);
+    score(b,both,'AB');
+    assert.deepEqual(excluded(b),expected);
+    for(const m of matches(b).filter(m=>m.stage==='Grupos'&&!m.done))score(b,m);
+    assert.equal(b.RankingGrupos.filter(r=>r[12]==='W.O. general').length,2);
+    const final=matches(b).at(-1);
+    assert.ok(!final.blocked&&![final.home,final.away].some(n=>expected.has(n)));
+    score(b,both,'A');
+    assert.deepEqual([...excluded(b)],[both.home]);
+    score(b,both,'',true);
+    assert.equal(excluded(b).size,0);
+    assert.ok(!matches(b).some(m=>m.automatic));
   });
   test(mode+' · el doble W.O. se resuelve por persona y se revierte al corregir',()=>{
     const b=blank();start(b,setup(3,1,mode),'wo');normalizeRows(b);
@@ -280,9 +311,9 @@ for(const mode of ['Individual','Parejas']){
     const second=games.slice(1).find(m=>[m.home,m.away].includes(who));
     score(b,second,second.home===who?'A':'B');
     score(b,games.slice(1).find(m=>m!==second));
-    assert.equal(excluded(b).size,0);
+    assert.deepEqual([...excluded(b)],[who]);
     const rank=name=>b.RankingGrupos.find(r=>r[1]===name);
-    assert.equal(rank(who)[12],'Sin partida jugada');assert.equal(rank(who)[10],'');
+    assert.equal(rank(who)[12],'W.O. general');assert.equal(rank(who)[10],'');
     assert.equal(rank(other)[12],'');assert.equal(rank(other)[13],'1');
     assert(!b['Eliminación Simple'].some(r=>r[2]===who||r[6]===who));
     assert(b['Eliminación Simple'].some(r=>r[2]===other||r[6]===other));
@@ -296,14 +327,14 @@ test('Promedio ponderado, W.O. simple y doble, y series válidas',()=>{
   for(const [i,m] of games.entries()){
     const a=m.home==='Persona 0';
     if(i===2)score(b,m,'AB');
-    else if(i===3)score(b,m,a?'A':'B');
+    else if(i===3)score(b,m,a?'B':'A');
     else{
       const data=[i?['9','30']:['10','10'],['7','20']];
       record(b,m,a?data:data.reverse(),['4','2']);
     }
   }
   const p=b.RankingGrupos.find(p=>p[1]==='Persona 0');
-  assert.deepEqual(p.slice(8,11),['19','40','0,475']);assert.equal(p[5],'4');
+  assert.deepEqual(p.slice(8,11),['19','40','0,475']);assert.equal(p[5],'6');
   assert.equal(groupAverage(b,p[1],-1),19/40);
   assert.equal(groupAverage(b,p[1],games[1].index),1);
   assert.equal(p[13],'2');

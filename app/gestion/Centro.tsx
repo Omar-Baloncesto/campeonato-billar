@@ -33,9 +33,8 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
   const woWinner=selected&&edit?.absent&&edit.absent!=='AB'?(edit.absent==='A'?selected.away:selected.home):'';
   const average=woWinner&&selected?tournamentAverage(book,woWinner,selected.index,selected.stage):null;
   const out=excluded(book);
-  const repeated=selected?.stage==='Grupos'&&edit?.absent&&edit.absent!=='AB'?[selected.home,selected.away].filter((name,i)=>
-    edit.absent===(i?'B':'A')&&selected.absent!==edit.absent&&all.some(m=>
-      m!==selected&&m.stage==='Grupos'&&!m.automatic&&m.absent===(m.home===name?'A':m.away===name?'B':'-'))):[];
+  const repeated=edit?.stage==='Grupos'&&edit.absent&&!selected?.automatic
+    ?[...excluded(book,edit)].filter(name=>!out.has(name)):[];
   const locked=all.some(m=>m.stage==='Eliminación'&&m.done);
   const visible=all.filter(m=>(!stage||stage===m.stage)&&(!status||(status==='played'?m.done:!m.done&&!m.blocked))&&
     norm([m.home,m.away,m.label,m.date,m.stage].join(' ')).includes(norm(q)));
@@ -50,7 +49,7 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
   function close(){set(null);dialog.current?.close();warn('');}
   async function save(clear=false){
     if(!edit||!selected||busy)return;
-    if(!clear&&repeated.length&&!confirm('Segunda ausencia individual de '+repeated.join(', ')+'. Se aplicará W.O. general a sus partidas de grupos. ¿Confirmar?'))return;
+    if(!clear&&repeated.length&&!confirm('Segunda ausencia de '+repeated.join(', ')+'. Se aplicará W.O. general a sus partidas de grupos. ¿Confirmar?'))return;
     if(!clear&&edit.absent&&selected.done&&selected.absent!==edit.absent&&
       !confirm('¿Reemplazar el resultado guardado por un '+(woWinner?'W.O. a favor de '+woWinner:'doble W.O.')+'? Se retirarán las estadísticas de este partido.'))return;
     if(clear&&!confirm('¿Anular el marcador y retirar las estadísticas de este partido? Se conserva la programación.'))return;
@@ -120,9 +119,10 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
               <option value="AB">W.O. · Faltaron ambos</option>
             </select></label>
             {selected.stage==='Grupos'&&locked&&<p className="mg-hint">Esta corrección conserva los cruces ya sorteados y los resultados de eliminación.</p>}
-            {edit.absent&&<p className="mg-hint">UMB · Art. 42. Salvo fuerza mayor, espera 15 minutos desde la hora programada. Dos W.O. individuales en grupos implican exclusión. El art. 75 calcula el promedio con carambolas y entradas reales.</p>}
+            {edit.absent&&<p className="mg-hint">UMB · Art. 42. Salvo fuerza mayor, espera 15 minutos desde la hora programada. El art. 75 calcula el promedio con carambolas y entradas reales.</p>}
+            {edit.absent&&edit.stage==='Grupos'&&<p className="mg-hint">En grupos, la segunda ausencia implica W.O. general. Cuentan tanto los W.O. individuales como los dobles.</p>}
             {edit.absent==='AB'&&<div className="org-box" role="status"><strong>Doble W.O. · 0 puntos para cada uno</strong>
-              <p>Regla del club. Sin ganador, carambolas, entradas ni promedio. {edit.stage==='Grupos'?'Ambos pueden avanzar si disputaron al menos una partida. Esta falta doble no se acumula como W.O. individual.':selected===all.at(-1)?'La final quedará sin campeón.':'Ninguno avanza. El siguiente rival tendrá pase libre.'}</p></div>}
+              <p>Regla del club. Sin ganador, carambolas, entradas ni promedio. {edit.stage==='Grupos'?'Se suma una ausencia a cada participante.':selected===all.at(-1)?'La final quedará sin campeón.':'Ninguno avanza. El siguiente rival tendrá pase libre.'}</p></div>}
             {woWinner&&<div className="org-box" aria-live="polite">
               <strong>Gana por W.O. · {woWinner}</strong>
               <p>2 puntos de partido para quien se presentó. Sin carambolas, entradas ni promedio en este encuentro.</p>
@@ -132,7 +132,7 @@ export default function Centro({draft,book,category,empty,archive,history,send,p
             </div>}
             {edit.stage==='Grupos'&&edit.absent&&<div className="org-box">
               <strong>Promedios de grupos sin esta partida</strong>
-              {repeated.length>0?<p>El W.O. general retirará los datos técnicos de las partidas de {repeated.join(', ')}.</p>:
+              {repeated.length>0?<p>Segunda ausencia de {repeated.join(', ')}. Sus partidas quedarán por W.O. general y se excluirán de los promedios.</p>:
                 [selected.home,selected.away].map(name=>{
                   const avg=groupAverage(book,name,selected.index,edit.absent);
                   return <div className="org-side" key={name}>{name}<b>{avg===null?'Sin promedio':fmtAvg(avg)}</b></div>;

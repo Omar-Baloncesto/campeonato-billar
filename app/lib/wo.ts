@@ -12,13 +12,12 @@ export function groupAbsent(row:string[]){
 }
 // Art. 42.1. Solo se cuentan las faltas registradas por el organizador.
 // Las derrotas derivadas no crean nuevas faltas y nunca sustituyen el acta original.
-export function excluded(book:Book){
+export function excluded(book:Book,edit?:{index:number;absent:string}){
   const once=new Set<string>(),out=new Set<string>();
-  for(const r of book.RESULTADOS){
+  for(const [index,r] of book.RESULTADOS.entries()){
     if(!Number(r[0]))continue;
-    const side=groupAbsent(r);
-    // El doble W.O. del club es un 0–0 en puntos, no una falta individual acumulable.
-    if(side==='AB')continue;
+    // Regla del club: AB suma una ausencia por lado. Al editar se sustituye el acta.
+    const side=index===edit?.index?edit.absent:groupAbsent(r);
     for(const key of ['A','B']){
       if(!side.includes(key))continue;
       const name=r[key==='A'?2:6];
@@ -41,12 +40,7 @@ export function effective(r:string[],out:Set<string>){
 }
 export function groupAverage(book:Book,name:string,skip:number,absent?:string){
   let car=0,turns=0;
-  const view=absent?{...book,RESULTADOS:book.RESULTADOS.map((row,i)=>{
-    if(i!==skip)return row;
-    const next=row.slice();next[11]=absent;
-    return next;
-  })}:book;
-  const out=excluded(view);
+  const out=excluded(book,absent===undefined?undefined:{index:skip,absent});
   for(const [i,row] of book.RESULTADOS.entries()){
     if(!+row[0]||i===skip||groupAbsent(effective(row,out)))continue;
     const k=row[2]===name?3:row[6]===name?7:0;
