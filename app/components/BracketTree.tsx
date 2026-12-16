@@ -115,7 +115,7 @@ function Slot({
         </span>
       )}
       <span className={`font-mono text-[11px] w-5 text-right ${isWinner ? 'text-emerald-400 font-bold' : 'text-text-muted/70'}`}>
-        {isBye ? '' : walkover&&isWinner?'W.O.':fmtInt(carambolas)}
+        {isBye ? '' : walkover?(isWinner?'W.O.':'Aus.'):fmtInt(carambolas)}
       </span>
     </div>
   );
@@ -164,7 +164,7 @@ function MatchCard({ node, showPct, isFinal = false }: { node: Node; showPct: bo
         pct={m.pctB}
         isWinner={winnerB}
         walkover={m.status==='walkover'&&!m.isBye}
-        isBye={m.isBye}
+        isBye={m.playerB.toUpperCase()==='BYE'}
         showPct={showPct}
       />
     </div>

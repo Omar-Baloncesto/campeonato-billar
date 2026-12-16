@@ -27,7 +27,7 @@ export default function AutoRefresh({ intervalMs = 30_000 }: AutoRefreshProps) {
   const router = useRouter();
 
   useEffect(() => {
-    let revision:number|undefined,running=false,active=true;
+    let revision:string|undefined,running=false,active=true;
     const refresh = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if(running)return;

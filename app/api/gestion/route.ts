@@ -1,9 +1,10 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {revalidatePath} from 'next/cache';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {connected,readState,sport,commit,rpc,type Book} from '../../lib/torneo-db';
+import {connected,readState,sport,selectedCategory,rpc} from '../../lib/torneo-db';
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync} from '../../lib/formato';
+import {categories} from '../../lib/competencia';
 import {apply} from '../../lib/recalcular';
 
 const cookie='gestion_'+sport;
@@ -46,7 +47,7 @@ export async function DELETE(req:NextRequest){
 }
 export async function GET(req:NextRequest){
   if(!authorized(req))return denied();
-  try{const [state,archives]=await Promise.all([readState(),rpc('archivo',{})]);return json({...state,archives});}
+  try{return json(await readState(await selectedCategory(req.nextUrl.searchParams.get('categoria'))));}
   catch{return fail('No se pudo consultar el proyecto. Vuelve a intentarlo.',503);}
 }
 export async function PATCH(req:NextRequest){
@@ -54,7 +55,21 @@ export async function PATCH(req:NextRequest){
   const input=await req.json().catch(()=>null);
   if(!input?.edit||!input.versions)return fail('No se recibió la edición.');
   try{
-    const state=await readState();
+    if(!Object.hasOwn(categories,input.category))throw Error('version_conflict');
+    const state=await readState(input.category);
+    const {action,id,revision}=input.edit;
+    const expected=state.active[state.category]||null;
+    if(input.expected!==expected)throw Error('version_conflict');
+    if(['archive','restore','trash','undo'].includes(action)){
+      if(action==='archive'?!state.id:!state.archives.some(a=>a.id===id&&a.category===state.category&&a.revision===revision&&a.trash===(action==='undo')))throw Error('version_conflict');
+      if(!input.preview){
+        await rpc('cambiar',{c:state.category,esperado:expected,accion:action,destino:id,version_destino:revision});
+        revalidatePath('/','layout');
+      }
+      return json({ok:true});
+    }
+    if(!state.id&&action!=='new')return fail('Primero publica el campeonato.');
+    if(action==='new'&&input.edit.setup?.mode!==(state.category==='parejas'?'Parejas':'Individual'))return fail('La modalidad no corresponde a esta categoría.');
     if(state.sections.some(s=>s.version!==input.versions[s.name]))throw Error('version_conflict');
     const book=Object.fromEntries(state.sections.map(s=>[s.name,structuredClone(s.rows)]));
     const {section,index,row}=input.edit;
@@ -64,14 +79,8 @@ export async function PATCH(req:NextRequest){
       if(JSON.stringify(row)===JSON.stringify(prev))return json({ok:true,affected:[]});
     }
     try{
-      const action=input.edit.action;
       if(action==='new')start(book,input.edit.setup,randomUUID());
-      else if(action==='restore'){
-        const copy=await rpc<Book>('recuperar',{id:input.edit.id});
-        if(!copy?.__torneo?.[0])throw Error('No se encontró el campeonato.');
-        for(const key of Object.keys(book))if(key!=='Visitas'&&copy[key])book[key]=copy[key];
-        book.__torneo[0][0]=copy.__torneo[0][0].startsWith('original')?'original-'+randomUUID():randomUUID();
-      }else if(action==='score')result(book,input.edit.result);
+      else if(action==='score')result(book,input.edit.result);
       else apply(book,input.edit);
       if(!action||action==='score')sync(book);
     }catch(e){
@@ -82,11 +91,11 @@ export async function PATCH(req:NextRequest){
       for(let i=0;i<row.length;i++)row[i]??='';
     }
     const affected=state.sections.filter(s=>JSON.stringify(book[s.name])!==JSON.stringify(s.rows)).map(s=>s.name);
-    if(input.edit.action==='new'&&Buffer.byteLength(JSON.stringify(book))>3_500_000){
+    if(Buffer.byteLength(JSON.stringify(book))>3_500_000){
       return fail('Esta distribución genera demasiados datos para el panel. Utiliza más grupos antes de publicar.');
     }
     if(input.preview)return json({affected,matches:matches(book)});
-    await commit(state,book);
+    await rpc('cambiar',{c:state.category,esperado:expected,accion:action==='new'?'new':'edit',datos:book});
     revalidatePath('/','layout');
     return json({ok:true,affected});
   }catch(e){

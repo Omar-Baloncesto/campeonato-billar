@@ -110,7 +110,7 @@ function MatchBox({ match, showPct }: { match: EliminationMatch; showPct: boolea
         />
       </div>
       {match.status==='walkover'&&!match.isBye&&(
-        <p className="text-xs mt-2 px-1"><strong>W.O. · Gana {match.winner}</strong> · Sin promedio de partida.</p>
+        <p className="text-xs mt-2 px-1"><strong>{match.winner?'W.O. · Gana '+match.winner:'Doble W.O. · Ninguno avanza'}</strong> · Sin promedio de partida.</p>
       )}
       {decidedByHandicap && (
         <p className="text-[10px] text-text-muted/70 mt-2 px-1 leading-snug">
@@ -182,7 +182,7 @@ function ByePanel({ byes, totalPlayers }: { byes: EliminationMatch[]; totalPlaye
 /* ------------------------------------------------------------------ */
 
 function Podium({ matches, maxRound }: { matches: EliminationMatch[]; maxRound: number }) {
-  const final = matches.find(m => m.round === maxRound && !m.isBye);
+  const final = matches.find(m => m.round === maxRound);
   if (!final || !final.winner) return null;
 
   const runnerUp = final.winner === final.playerA ? final.playerB : final.playerA;
@@ -191,7 +191,7 @@ function Podium({ matches, maxRound }: { matches: EliminationMatch[]; maxRound: 
 
   const podium = [
     { pos: 1, player: final.winner, color: '#F5B800', label: 'Campeón' },
-    { pos: 2, player: runnerUp, color: '#C0C0C0', label: 'Subcampeón' },
+    ...(final.isBye?[]:[{ pos: 2, player: runnerUp, color: '#C0C0C0', label: 'Subcampeón' }]),
     ...thirds.map((p, i) => ({ pos: 3, player: p, color: '#CD7F32', label: `Semifinalista`, key: i })),
   ];
 
@@ -249,7 +249,7 @@ export default function EliminacionClient({
   const bracketSize = rounds.length ? matches.filter(m => m.round === firstRound).length * 2 : 0;
   const totalPlayers = bracketSize - byes.length;
 
-  const champion = matches.find(m => m.round === maxRound && !m.isBye)?.winner || '';
+  const champion = matches.find(m => m.round === maxRound)?.winner || '';
 
   // El % de objetivo solo tiene sentido si el torneo cruza categorías.
   const showPct = config.mixedCategories && matches.some(m => m.targetA !== null && m.targetB !== null);

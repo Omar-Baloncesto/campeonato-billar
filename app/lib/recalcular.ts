@@ -1,6 +1,6 @@
 import {change,numbers,rename,type Book,type Edit} from './gestion-model';
 import {blanks,manual} from './competencia';
-import {absentSide,settled} from './wo';
+import {absentSide,groupAbsent,settled,effective,excluded} from './wo';
 const fmt=(v:number)=>v.toFixed(3).replace('.',',');
 const pct=(v:number)=>(100*v).toFixed(1).replace('.',',')+'%';
 const ratio=(n:string,d:string)=>n!==''&&n!=null&&d!==''&&d!=null?fmt(+d?+n/+d:0):'';
@@ -17,11 +17,19 @@ function byPlayer(rows:string[][]){
 }
 
 export function groups(book:Book){
-  const results=book.RESULTADOS.slice(1).filter(numeric);
+  const out=excluded(book);
+  const results=book.RESULTADOS.slice(1).filter(numeric).map(r=>effective(r,out));
   for(const r of results){
+    const wo=groupAbsent(r);
+    if(wo){
+      r[11]=wo;
+      for(const col of [3,4,5,7,8,9,14,15])r[col]='';
+      r[10]='W.O.';
+      continue;
+    }
     r[5]=ratio(r[3],r[4]);r[9]=ratio(r[7],r[8]);
     const [a,b]=[+r[12]||1,+r[13]||1], diff=+r[3]*b- +r[7]*a;
-    r[10]=r[11]==='SI'?'W.O.':!has(r,3,7)?'SIN JUGAR':diff>0?r[2]:diff<0?r[6]:'EMPATE';
+    r[10]=!has(r,3,7)?'SIN JUGAR':diff>0?r[2]:diff<0?r[6]:'EMPATE';
     r[14]=r[3]?pct(+r[3]/a):'';r[15]=r[7]?pct(+r[7]/b):'';
   }
   const table=book.GRUPOS;
@@ -40,9 +48,10 @@ export function groups(book:Book){
       made+=+x;against+=+y;
       const gap=r?+x/(+r[a?12:13]||1)- +y/(+r[a?13:12]||1):0;
       adv+=gap;
-      row[ptsStart+i]=x&&y?(gap>0?'2':gap<0?'0':'1'):'';
+      const wo=r&&groupAbsent(r);
+      row[ptsStart+i]=wo?(wo===(a?'B':'A')?'2':'0'):x&&y?(gap>0?'2':gap<0?'0':'1'):'';
       pts+=+row[ptsStart+i];
-      if(r&&r[11]!=='SI'){car+=+x;entries+=+r[a?4:8]||0;}
+      if(r&&!wo){car+=+x;entries+=+r[a?4:8]||0;}
     }
     const count=games.length||1;
     row[totalCA]=String(made);row[totalCR]=String(against);row[totalCR+1]=fmt(adv);
@@ -64,16 +73,20 @@ export function groups(book:Book){
     const row=table[i+1];while(row.length<rank)row.push('');
     row[rank]=String(i+1);row[rank+1]=p.name;
     book.RankingGrupos[i+2]=[String(i+1),p.name,p.category,p.group,String(p.order),String(p.pts),
-      fmt(p.pp),fmt(p.ap),String(p.car),String(p.entries),fmt(p.entries?p.car/p.entries:0)];
+      fmt(p.pp),fmt(p.ap),String(p.car),String(p.entries),p.entries?fmt(p.car/p.entries):''];
   });
   // Una fase ya jugada conserva el sorteo. Nunca reasignar un marcador a otra persona.
   const bracket=book['Eliminación Simple'].filter(numeric);
   if(!manual(book)){
-    const ready=results.length>0&&results.every(r=>has(r,3,7));
+    const ready=results.length>0&&results.every(r=>groupAbsent(r)||has(r,3,7));
+    if(bracket.some(settled)){
+      if(!ready)throw Error('Anula primero los resultados de eliminación para reabrir la fase de grupos.');
+      return;
+    }
+    const eligible=stats.filter(p=>!out.has(p.name));
     const first=bracket.filter(r=>r[0]==='1');
     first.forEach((r,i)=>{
-      const a=ready?stats[i]?.name||'BYE':'',b=ready?stats[first.length*2-1-i]?.name||'BYE':first.length*2-i>stats.length?'BYE':'';
-      if((a!==r[2]||b!==r[6])&&settled(r))throw Error('La corrección cambiaría un cruce resuelto. Anula primero los resultados afectados desde la última ronda.');
+      const a=ready?eligible[i]?.name||'BYE':'',b=ready?eligible[first.length*2-1-i]?.name||'BYE':first.length*2-i>stats.length?'BYE':'';
       r[2]=a;r[6]=b;
     });
     book.RankingFinal.length=2;
@@ -83,7 +96,8 @@ export function groups(book:Book){
   }
   if(!bracket.some(settled) && stats.length){
     const first=bracket.filter(r=>r[0]==='1');
-    first.forEach((r,i)=>{r[2]=stats[i]?.name||'BYE';r[6]=stats[2*first.length-1-i]?.name||'BYE';});
+    const eligible=stats.filter(p=>!out.has(p.name));
+    first.forEach((r,i)=>{r[2]=eligible[i]?.name||'BYE';r[6]=eligible[2*first.length-1-i]?.name||'BYE';});
     knockout(book);
   }
 }
@@ -99,7 +113,8 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
     const matches=all.filter(r=>+r[0]===round);
     matches.forEach((r,i)=>{
       if(round>1){
-        const left=previous[i]?.[10]||'',right=previous[previous.length-i-1]?.[10]||'';
+        const advance=(p:string[])=>p?.[10]||(p&&(absentSide(p)==='AB'||p[2]==='BYE'&&p[6]==='BYE')?'BYE':'');
+        const left=advance(previous[i]),right=advance(previous[previous.length-i-1]);
         if((r[2]!==left||r[6]!==right)&&settled(r))throw Error('El cambio altera un cruce ya resuelto. Primero anula el resultado de la ronda posterior.');
         r[2]=left;r[6]=right;
       }
@@ -115,7 +130,7 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
       r[12]=goals.get(r[6])||'';
       const gap=(+r[11]&&+r[12]?+r[4]*+r[12]- +r[8]*+r[11]:+r[4]- +r[8])||+r[4]*+r[7]- +r[8]*+r[3];
       r[10]=!r[2]||!r[6]||(!real(r[2])&&!real(r[6]))?'':r[6]==='BYE'?r[2]:r[2]==='BYE'?r[6]:
-        absent==='A'?r[6]:absent==='B'?r[2]:!has(r,4,8)?'':gap>=0?r[2]:r[6];
+        absent==='AB'?'':absent==='A'?r[6]:absent==='B'?r[2]:!has(r,4,8)?'':gap>=0?r[2]:r[6];
     });
     previous=matches;
   }
@@ -135,7 +150,7 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
       car+=+r[a?4:8];entries+=+r[a?3:7];metas+=+r[a?11:12];
     }
     const active=wins===played+walkovers;
-    const label=final===name?'CAMPEÓN':active?'EN JUEGO':round===max?'SUBCAMPEÓN':labels[max-round]||'Ronda '+round;
+    const label=final===name?'CAMPEÓN':active?'EN JUEGO':round===max&&!final?'Final · doble W.O.':round===max?'SUBCAMPEÓN':labels[max-round]||'Ronda '+round;
     const order=final===name?max+1:round+(active ? 0.5 : 0);
     const seed=seeds.get(name)??-1;
     return {name,category:p[2],label,order,car,entries,played,wins,round,seed,walkovers,avg:entries?car/entries:0,performance:metas?car/metas:0};
@@ -180,7 +195,7 @@ export function apply(book:Book,edit:Edit){
     if(r.length){
       const wo=(r[11]||'').toUpperCase().replace(/[.\s]/g,'');
       if(['A','B','AB','BA'].includes(wo)){
-        r[3]=wo==='B'?'1':'0';r[7]=wo==='A'?'1':'0';r[4]=r[8]='0';r[11]='SI';
+        r[3]=r[4]=r[7]=r[8]='';r[11]=wo==='BA'?'AB':wo;
       }else if(wo==='SI'&&before[11]==='SI'){
         for(const j of [3,4,7,8,11])r[j]=before[j];
       }else if(wo)throw Error('En W.O. indica si faltó A, B o ambos (AB).');
@@ -195,7 +210,7 @@ export function apply(book:Book,edit:Edit){
   }
   if(s==='Eliminación Simple'&&numeric(before.length?before:r)){
     if(!r.length)throw Error('Para anular un resultado, vacía carambolas y entradas de los dos jugadores.');
-    if(r[15]&&!absentSide(r))throw Error('En W.O. indica A o B según quién faltó.');
+    if(r[15]&&!absentSide(r))throw Error('En W.O. indica A, B o AB según quién faltó.');
     if(absentSide(r)&&[3,4,7,8].some(c=>r[c]))throw Error('El W.O. se guarda sin carambolas ni entradas. Usa Registrar o Editar en el panel del campeonato.');
     // Una reprogramación debe conservar los marcadores históricos importados con cero entradas.
     const scoreChanged=[3,4,7,8].some(c=>before[c]!==r[c]);
@@ -209,7 +224,7 @@ export function apply(book:Book,edit:Edit){
   if(s==='FIXTURE_GRUPOS'&&i>0){
     numbers(r,[0,1,3,5,8]);
     const match=before.length?book.RESULTADOS.find(t=>t[0]===before[0]&&t[1]===before[1]):undefined;
-    if(match&&(r[2]!==match[2]||r[4]!==match[6])&&(match[3]||match[7]))throw Error('El partido ya tiene resultados. Conserva sus participantes.');
+    if(match&&(r[2]!==match[2]||r[4]!==match[6])&&(match[3]||match[7]||groupAbsent(match)))throw Error('El partido ya tiene resultados. Conserva sus participantes.');
     const cal=book.Calendario.find(t=>t[3]==='Grupo '+before[0]&&t[4]===before[1]);
     if(!r.length){
       if(match)match.length=0;

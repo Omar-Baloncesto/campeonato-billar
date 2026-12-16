@@ -103,7 +103,7 @@ export default function MatchResultCard({ result }: { result: GroupResult }) {
           Grupo {result.group} · Partido {result.match}
         </span>
         <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${status.className}`}>
-          {status.label}
+          {result.walkover&&!result.winner?'Doble W.O.':status.label}
         </span>
       </div>
 
@@ -148,6 +148,7 @@ export default function MatchResultCard({ result }: { result: GroupResult }) {
         </p>
       )}
 
+      {result.walkover&&<p className="text-xs mt-2">{result.winner?'Gana '+result.winner+' · 2 puntos':'Ambos ausentes · 0 puntos para cada uno'} · Sin promedio de partida</p>}
       {result.status === 'draw' && (
         <p className="text-[10px] text-text-muted/70 mt-2 px-1">
           Los dos consiguieron el mismo porcentaje de su objetivo: 1 punto para cada uno.

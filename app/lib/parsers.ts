@@ -11,7 +11,7 @@
 
 import { cell, num, numOrNull, pctOrNull, normalizeKey, normalizeName, isPlayerName } from './csv';
 import { roundNameFor } from './rounds';
-import { absentSide } from './wo';
+import { absentSide,groupAbsent } from './wo';
 import type {
   TournamentConfig, Player, GroupResult, GroupData,
   RankedPlayer, EliminationMatch, RankingFinalRow, RankingGroupRow,
@@ -135,18 +135,19 @@ export function parseResults(rows: string[][], targets?: Map<string, number>): G
     const playerB = cell(row, 6);
     if (group === null || !playerA || !playerB) continue;
 
-    const carambolasA = numOrNull(cell(row, 3));
-    const entriesA = numOrNull(cell(row, 4));
-    const carambolasB = numOrNull(cell(row, 7));
-    const entriesB = numOrNull(cell(row, 8));
+    const missing=groupAbsent(row);
+    const carambolasA = missing?null:numOrNull(cell(row, 3));
+    const entriesA = missing?null:numOrNull(cell(row, 4));
+    const carambolasB = missing?null:numOrNull(cell(row, 7));
+    const entriesB = missing?null:numOrNull(cell(row, 8));
     const rawResult = cell(row, 10);
-    const walkover = cell(row, 11).toUpperCase() === 'SI';
+    const walkover = !!missing;
 
     const targetA = numOrNull(cell(row, 12)) ?? targets?.get(normalizeName(playerA)) ?? null;
     const targetB = numOrNull(cell(row, 13)) ?? targets?.get(normalizeName(playerB)) ?? null;
 
-    const pctA = pctOrNull(cell(row, 14)) ?? ratio(carambolasA, targetA);
-    const pctB = pctOrNull(cell(row, 15)) ?? ratio(carambolasB, targetB);
+    const pctA = missing?null:pctOrNull(cell(row, 14)) ?? ratio(carambolasA, targetA);
+    const pctB = missing?null:pctOrNull(cell(row, 15)) ?? ratio(carambolasB, targetB);
 
     const upper = rawResult.toUpperCase();
     let status: MatchStatus;
@@ -161,12 +162,12 @@ export function parseResults(rows: string[][], targets?: Map<string, number>): G
       playerA,
       carambolasA,
       entriesA,
-      averageA: numOrNull(cell(row, 5)) ?? ratio(carambolasA, entriesA),
+      averageA: missing?null:numOrNull(cell(row, 5)) ?? ratio(carambolasA, entriesA),
       playerB,
       carambolasB,
       entriesB,
-      averageB: numOrNull(cell(row, 9)) ?? ratio(carambolasB, entriesB),
-      winner: isPlayerName(rawResult) ? rawResult : '',
+      averageB: missing?null:numOrNull(cell(row, 9)) ?? ratio(carambolasB, entriesB),
+      winner: missing==='A'?playerB:missing==='B'?playerA:missing?'':isPlayerName(rawResult) ? rawResult : '',
       rawResult,
       walkover,
       status,
@@ -327,7 +328,7 @@ export function parseGroupStandings(rows: string[][]): GroupData[] {
       s.ca = s.ca.slice(0, perPlayer);
       s.cr = s.cr.slice(0, perPlayer);
       s.pts = s.pts.slice(0, perPlayer);
-      s.played = s.ca.filter((v, i) => v !== null && s.cr[i] !== null).length;
+      s.played = s.ca.filter((v, i) => s.pts[i] != null || v !== null && s.cr[i] !== null).length;
     }
   }
 
@@ -582,7 +583,7 @@ export function parseRankingGroups(rows: string[][]): RankingGroupRow[] {
       categoryOrCity: cell(fila, cCat),
       carambolas: num(cell(fila, cCar)),
       entries: num(cell(fila, cEnt)),
-      average: num(cell(fila, cProm)),
+      average: num(cell(fila,cEnt))?numOrNull(cell(fila,cProm)):null,
       points: num(cell(fila, cPts)),
       group: numOrNull(cell(fila, cGrup)),
       groupOrder: numOrNull(cell(fila, cPues)),

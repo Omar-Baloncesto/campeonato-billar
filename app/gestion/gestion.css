@@ -35,3 +35,8 @@
 .management .mg-delete{margin-right:auto}
 .management [role=alert],.management [role=status]{margin:12px 0;padding:10px 14px;border-left:3px solid currentColor}
 @media(max-width:820px){.mg-layout{grid-template-columns:minmax(0,1fr);gap:14px}.mg-layout aside{flex-direction:row;overflow:auto}.mg-layout aside button{white-space:nowrap}.mg-layout section,.management dialog{padding:14px}.management button{font-size:13px;padding:9px}.mg-fields{max-height:48vh}}
+
+.mg-categories{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:22px 0 12px}
+.management .mg-categories button{text-align:left;padding:12px 16px;font-size:15px}
+.mg-categories span{display:block;font-size:12px;font-weight:500;margin-top:2px;opacity:.85}
+@media(max-width:760px){.mg-categories{grid-template-columns:repeat(2,1fr)}.management .mg-categories button{padding:10px;font-size:14px}}

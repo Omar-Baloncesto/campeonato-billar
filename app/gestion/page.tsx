@@ -1,13 +1,15 @@
 'use client';
 
 import {useState,useEffect,useRef} from 'react';
+import {useRouter} from 'next/navigation';
 import {sport,sections,column,type Edit} from '../lib/gestion-model';
 import type {State} from '../lib/torneo-db';
 import './gestion.css';
+import {categories,type Category,type Archive} from '../lib/competencia';
 import Centro from './Centro';
 
-async function call(method='GET',body?:object) {
-  const res=await fetch('/api/gestion',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
+async function call(method='GET',body?:object,category?:Category) {
+  const res=await fetch('/api/gestion'+(category?'?categoria='+category:''),{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
     body:body?JSON.stringify(body):undefined});
   const data=await res.json().catch(()=>{throw Error('No se recibió el calendario completo. Prueba con más grupos o comprueba la conexión.');});
   if(!res.ok)throw Error(data.error||'No se pudo consultar la aplicación.');
@@ -30,6 +32,8 @@ function calculated(section:string,index:number,row:string[]){
   }
 }
 export default function Gestion(){
+  const router=useRouter();
+  const [history,showHistory]=useState(false);
   const [advanced,advancedMode]=useState(false);
 
   const [state,setState]=useState<State|null>(null);
@@ -50,12 +54,38 @@ export default function Gestion(){
     setBusy(true);setError('');setInfo('');
     try{await action();}catch(e){setError(message(e));}finally{setBusy(false);}
   }
+  const context={category:state?.category,expected:state?.active[state.category]||null};
+  async function load(c:Category,archived=false){
+    const next=await call('GET',undefined,c);
+    setState(next);showHistory(archived);advancedMode(false);setSearch('');setPage(0);
+    if(!archived&&next.id)document.cookie='categoria='+c+'; Path=/; SameSite=Lax; Max-Age=31536000';
+    if(!archived)router.refresh();
+  }
+  function manage(action:'archive'|'restore'|'trash'|'undo',a?:Archive){
+    if(!state)return;
+    const category=a?.category||state.category;
+    const title=a?.title||state.title;
+    const message={
+      archive:'¿Guardar «'+title+'» y preparar un nuevo campeonato en '+categories[category]+'?',
+      restore:'¿Abrir «'+title+'» en '+categories[category]+'? Se guardará el torneo que esté activo en esta categoría.',
+      trash:'¿Borrar «'+title+'» del historial? Podrás recuperarlo desde la papelera.',
+      undo:'¿Devolver «'+title+'» al historial?'
+    }[action];
+    if(!confirm(message))return;
+    run(async()=>{
+      const keep=action==='trash'||action==='undo';
+      await call('PATCH',{category,expected:state.active[category]||null,edit:{action,id:a?.id,revision:a?.revision},versions:{}});
+      await load(keep?state.category:category,keep);
+      setInfo('«'+title+'» '+({archive:'guardado en el historial.',restore:'publicado.',trash:'en la papelera.',undo:'recuperado.'})[action]);
+      window.scrollTo(0,0);
+    });
+  }
   const selected=state?.sections.find(s=>s.name===section);
   const rows=selected?.rows||[];
   const meta=sections[section];
   const width=Math.max(meta.width,...rows.map(r=>r.length));
   const titles=Array.from({length:width},(_,i)=>meta.fields?.[i]||rows[meta.header-1]?.[i]||column(i));
-  if(section==='Eliminación Simple')titles[15]='W.O. · Ausente A o B';
+  if(section==='Eliminación Simple')titles[15]='W.O. · Ausente A, B o AB';
   const automatic=draft?.row?calculated(section,draft.index,draft.row):[];
   const filtered=rows.map((r,i)=>({r,i})).filter(({r,i})=>i!==meta.header-1&&r.some(Boolean)&&normal(r.join(' ')).includes(normal(search)));
   function open(index:number){
@@ -72,23 +102,28 @@ export default function Gestion(){
       close();setInfo('No hay cambios para guardar.');return;
     }
     const versions=Object.fromEntries(state!.sections.map(s=>[s.name,s.version]));
-    const {affected}=await call('PATCH',{edit,versions,preview:true}) as {affected:string[]};
+    const {affected}=await call('PATCH',{...context,edit,versions,preview:true}) as {affected:string[]};
     if(!affected.length){close();return;}
     const question=(edit.row?'Guardar cambios':'Vaciar esta fila')+' en '+affected.map(k=>sections[k]?.label||k).join(', ')+'?';
     if(!window.confirm('¿'+question))return;
-    await call('PATCH',{edit,versions});
+    await call('PATCH',{...context,edit,versions});
     close();setInfo('Cambios guardados.');if(!edit.row&&page>0&&filtered.length===page*pageSize+1)setPage(page-1);
-    setState(await call());
+    setState(await call('GET',undefined,state!.category));
   }
   return <div className={'management '+sport}>
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
-        <button disabled={busy} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
-        <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
-        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
+        <button disabled={busy||!state.id||history} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
+        <button onClick={()=>run(async()=>{setState(await call('GET',undefined,state.category));setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
+        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
+    {state&&<nav aria-label="Categorías y torneos" className="mg-categories">
+      {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={busy} aria-pressed={!history&&c===state.category}
+        onClick={()=>run(()=>load(c))}>{categories[c]}<span>{state.active[c]?'Publicado':'+ Crear'}</span></button>)}
+      <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>Torneos guardados<span>Historial y papelera</span></button>
+    </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
     {info&&<p role="status">{info}</p>}
     {!state?<form className="mg-login" onSubmit={e=>{
@@ -98,14 +133,27 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:!advanced?<Centro archives={('archives' in state?state.archives:[]) as import('../lib/competencia').Archive[]}
+    </form>:history?<div className="org"><section className="org-card"><h2>Torneos guardados</h2>
+      {!state.archives.some(a=>!a.trash)&&<p>Usa «Guardar y crear otro» en el campeonato que quieras conservar aquí.</p>}
+      {state.archives.filter(a=>!a.trash).map(a=><div className="mg-top org-line" key={a.id}>
+        <div><b>{a.title}</b><div>{categories[a.category]} · {new Date(a.date).toLocaleString('es-CO')}</div></div>
+        <div className="mg-actions"><button disabled={busy} className="mg-delete" onClick={()=>manage('trash',a)}>Borrar</button>
+        <button className="mg-main" disabled={busy} onClick={()=>manage('restore',a)}>Abrir y publicar</button></div></div>)}
+      </section><details className="org-card"><summary>Papelera · {state.archives.filter(a=>a.trash).length}</summary>
+        {state.archives.filter(a=>a.trash).map(a=><div className="mg-top org-line" key={a.id}>
+          <b>{a.title} · {categories[a.category]}</b><button disabled={busy} onClick={()=>manage('undo',a)}>Recuperar</button></div>)}
+      </details></div>:!advanced?<Centro key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
+      archive={()=>manage('archive')} history={()=>run(()=>load(state.category,true))}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
 
       send={async(edit,preview=false)=>{
         const versions=Object.fromEntries(state.sections.map(t=>[t.name,t.version]));
-        const response=await call('PATCH',{edit,versions,preview});
-        if(!preview)setState(await call());
-        return response.matches||[];
+        setBusy(true);
+        try{
+          const response=await call('PATCH',{...context,edit,versions,preview});
+          if(!preview)await load(state.category);
+          return response.matches||[];
+        }finally{setBusy(false);}
       }}/>:<div className="mg-layout">
       <aside>{Object.entries(sections).map(([key,tab])=><button key={key} aria-pressed={section===key}
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
@@ -114,7 +162,7 @@ export default function Gestion(){
           <button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>
         </div>
         {section==='RESULTADOS'&&<p className="mg-hint">Para registrar una ausencia, escribe A, B o AB en W.O. según quién faltó. Borra el campo para anular el W.O.</p>}
-        {section==='Eliminación Simple'&&<p className="mg-hint">Para un W.O. vuelve al campeonato y selecciona quién faltó en Tipo de resultado. En esta tabla puedes indicar A o B en la columna P dejando carambolas y entradas vacías.</p>}
+        {section==='Eliminación Simple'&&<p className="mg-hint">Para un W.O. vuelve al campeonato y selecciona quién faltó en Tipo de resultado. En esta tabla puedes indicar A, B o AB en la columna P dejando carambolas y entradas vacías.</p>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
           onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
         <div className="mg-table"><table>

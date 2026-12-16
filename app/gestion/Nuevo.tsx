@@ -1,14 +1,13 @@
 'use client';
 import {useState} from 'react';
 import type {Book} from '../lib/gestion-model';
-import {type Setup,type Match,type Entry,modeOf,nameOf,unique,validate} from '../lib/competencia';
+import {type Setup,type Match,type Entry,type Category,categories,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
 import {balanced,bucketsFor,suggested} from '../lib/distribucion';
+import {scheduleDays} from '../lib/horarios';
 import Grupos from './Grupos';
 
 export type Send=(edit:object,preview?:boolean)=>Promise<Match[]>;
-function entry(name='',partner=''):Entry{
-  return {name,partner,goal:20,category:'Primera',players:'',city:'',color:''};
-}
+
 function shuffle(values:string[]){
   const arr=values.slice();
   for(let i=arr.length-1;i>0;i--){
@@ -18,10 +17,13 @@ function shuffle(values:string[]){
   return arr;
 }
 const up=()=>window.scrollTo({top:0,behavior:'smooth'});
-export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>void}){
-  const [s,set]=useState<Setup>(()=>({mode:'',title:'',start:new Date(Date.now()-18000000).toISOString().slice(0,10),
+export default function Nuevo({book,category,empty,send,close,history}:{book:Book;category:Category;empty:boolean;send:Send;close:()=>void;history:()=>void}){
+  function entry(name='',partner=''):Entry{
+    return {name,partner,goal:category==='segunda'?17:20,category:category==='segunda'?'Segunda':'Primera',players:'',city:'',color:''};
+  }
+  const [s,set]=useState<Setup>(()=>({mode:category==='parejas'?'Parejas':'Individual',title:'',end:new Date(Date.now()-18000000+13*86400000).toISOString().slice(0,10),until:'22:00',weekdays:[1,2,3,4,5,6,0],start:new Date(Date.now()-18000000).toISOString().slice(0,10),
     time:'17:00',size:4,legs:1,days:1,duration:60,seconds:40,limit:30,teams:[],reserve:''}));
-  const [step,go]=useState(0);
+  const [step,go]=useState(1);
   const [list,write]=useState(''),[pick,choose]=useState('');
   const [busy,wait]=useState(false);
   const [error,warn]=useState('');
@@ -66,7 +68,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
     for(let i=0;i<names.length;i+=pair?2:1){
       const t=entry(names[i],pair?names[i+1]:'');
       const r=byName.get(nameOf(t))||byName.get(t.name);
-      teams.push({...t,category:r?.[2]==='Segunda'?'Segunda':'Primera',goal:Number(r?.[4])||20,city:r?.[3]||''});
+      teams.push({...t,goal:r?.[2]===t.category||pair&&previousPairs?Number(r?.[4])||t.goal:t.goal,city:r?.[3]||''});
     }
     write('');change({teams,reserve:pair?prior:'',assignment:undefined,groupCount:undefined});
   }
@@ -90,40 +92,39 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
     }catch(e){warn((e as Error).message);}
   }
   async function draw(random:boolean,publish=false){
-    if(publish&&!confirm('¿Publicar este campeonato? El actual quedará guardado en el historial y podrás recuperarlo.'))return;
+    if(publish&&!confirm('¿Publicar este campeonato en '+categories[category]+'?'+(empty?'':' El actual pasará al historial.')))return;
     wait(true);warn('');
     try{
       const assignment=random||!s.assignment?balanced(s.teams.length,s.groupCount!,random):s.assignment;
-      const setup={...s,assignment};
+      const setup={...s,assignment,overrides:publish?s.overrides:undefined};
       const games=await send({action:'new',setup},!publish);
       if(publish){close();up();return;}
       automatic(random||!s.assignment);
       set(setup);show(games);move(4);
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  const fields:[keyof Pick<Setup,'duration'|'days'|'seconds'|'limit'>,string][]=[['duration','Minutos por partido'],['days','Días entre jornadas'],['limit','Límite de entradas'],['seconds','Segundos por entrada']];
+  const fields:[keyof Pick<Setup,'duration'|'seconds'|'limit'>,string][]=[['duration','Minutos por partido'],['limit','Límite de entradas'],['seconds','Segundos por entrada']];
   return <div className="org-card org-wizard">
-    <div className="mg-top"><small>Nuevo campeonato · {step+1} de 5 {s.mode&&' · '+s.mode}</small>
-      <button disabled={busy} onClick={()=>{if((!s.title&&!s.teams.length&&!list&&!s.reserve)||confirm('¿Salir y descartar este borrador?'))close();}}>Cancelar</button></div>
-    {step===0&&<><h2>¿Cómo se juega el campeonato?</h2><div className="org-grid">
-      {['Individual','Parejas'].map((v,i)=><button key={v} className="org-mode" onClick={()=>{
-        if(s.mode!==v){
-          if((s.teams.length||list||s.reserve)&&!confirm('¿Cambiar de modalidad y reiniciar los inscritos del borrador?'))return;
-          change({mode:v,teams:[],reserve:'',assignment:undefined,groupCount:undefined});write('');choose('');
-        }
-        move(1);
-      }}><strong>{v}</strong><div>{i?'Dos personas por inscripción, con una meta y una clasificación compartidas.':'Cada participante tiene su categoría, meta y clasificación.'}</div></button>)}</div></>}
+    <div className="mg-top"><small>{categories[category]} · Nuevo campeonato · {step} de 4</small>
+      <button disabled={busy} onClick={()=>{if((!s.title&&!s.teams.length&&!list&&!s.reserve)||confirm('¿Salir y descartar este borrador?')){if(empty)history();else close();}}}>{empty?'Ver guardados':'Cancelar'}</button></div>
     {step===1&&<><h2>Configura el torneo</h2>
       <label>Nombre del campeonato<input maxLength={90} value={s.title} placeholder="Ej. Copa de verano" onChange={e=>change({title:e.target.value})}/></label>
       <div className="org-grid">
-        <label>Primera jornada<input type="date" value={s.start} onChange={e=>change({start:e.target.value})}/></label>
+        <label>Desde<input type="date" value={s.start} onChange={e=>change({start:e.target.value,end:(s.end||'')<e.target.value?e.target.value:s.end})}/></label>
+        <label>Hasta<input type="date" min={s.start} value={s.end} onChange={e=>change({end:e.target.value})}/></label>
         <label>Hora de inicio<input type="time" value={s.time} onChange={e=>change({time:e.target.value})}/></label>
+        <label>Hora de cierre<input type="time" value={s.until} onChange={e=>change({until:e.target.value})}/></label>
         {fields.map(([k,label])=><label key={k}>{label}<input type="number" min="1" value={s[k]||''} onChange={e=>change({[k]:+e.target.value})}/></label>)}
         <label>{pair?'Parejas':'Jugadores'} por grupo (aprox.)<input type="number" min="2" value={s.size||''} onChange={e=>change({size:+e.target.value})}/></label>
       </div>
+      <fieldset><legend>Días de juego</legend><div className="org-week">
+        {['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map((label,i)=>{
+          const d=(i+1)%7,days=s.weekdays||[],on=days.includes(d);
+          return <button key={d} aria-pressed={on} onClick={()=>change({weekdays:on?days.filter(v=>v!==d):[...days,d]})}>{label}</button>;
+        })}</div></fieldset>
       <p>Con la lista completa podrás elegir cuántos grupos formar y repartir los inscritos de forma automática o manual. Se programa una mesa por grupo.</p>
-      <div className="mg-actions"><button onClick={()=>move(0)}>Modalidad</button><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time||!Number.isSafeInteger(s.size)||s.size<2} onClick={()=>move(2)}>Inscribir {unit} →</button></div></>}
-    {step===2&&<><div className="mg-top"><h2>{s.teams.length} {unit} {pair&&s.reserve?.trim()?' · 1 suplente':''}</h2><button onClick={load}>Usar inscritos actuales</button></div>
+      <div className="mg-actions"><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time||!Number.isSafeInteger(s.size)||s.size<2} onClick={()=>{try{scheduleDays(s);move(2);}catch(e){warn((e as Error).message);}}}>Inscribir {unit} →</button></div></>}
+    {step===2&&<><div className="mg-top"><h2>{s.teams.length} {unit} {pair&&s.reserve?.trim()?' · 1 suplente':''}</h2><button onClick={load}>Cargar lista anterior</button></div>
       <details open={!s.teams.length||!!list}><summary>Añadir varios de una vez</summary>
         <textarea rows={4} aria-label="Lista de nombres" placeholder={pair?'Un nombre por línea o dos nombres separados por /':'Un jugador por línea'} value={list} onChange={e=>{write(e.target.value);choose('');warn('');}}/>
         {odd&&(s.reserve?.trim()?<p>Se incluirá a {s.reserve} en esta tanda para completar las parejas.</p>:<label>{pending.length} personas · Elige un suplente
@@ -159,8 +160,18 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
       <div className="mg-actions"><button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button>
         <button disabled={busy} onClick={()=>move(3)}>Ajustar grupos</button>
         {auto&&<button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>}
-        <button disabled={busy} className="mg-main" onClick={()=>draw(false,true)}>Publicar campeonato</button></div>
-      <div className="org-preview">{preview.map(m=><div key={m.stage+m.index}><span>{m.label} · {m.date} {m.time}</span><div>{m.home||'Por definir'} vs. {m.away||'Por definir'}</div></div>)}</div></>}
+      </div>
+      <p>Ajusta las fechas y horas antes de publicar. También podrás cambiarlas desde Partidos. Los cambios manuales sustituyen el horario automático.</p>
+      <div className="org-preview">{preview.map(m=>{
+        const key=m.stage+m.index,when=s.overrides?.[key]||{date:toISO(m.date),time:m.time};
+        const update=(p:Partial<typeof when>)=>change({overrides:{...s.overrides,[key]:{...when,...p}}});
+        return <div key={key} className="org-calendar">
+          <div><strong>{m.label}</strong><div>{m.home||'Por definir'} vs. {m.away||'Por definir'}</div></div>
+          <label>Fecha<input type="date" value={when.date} onChange={e=>update({date:e.target.value})}/></label>
+          <label>Hora<input type="time" value={when.time} onChange={e=>update({time:e.target.value})}/></label>
+        </div>;
+      })}</div>
+      <div className="mg-actions"><button disabled={busy} className="mg-main" onClick={()=>draw(false,true)}>Publicar campeonato</button></div></>}
     {busy&&<p role="status">Procesando…</p>}{error&&<p role="alert">{error}</p>}
   </div>;
 }

@@ -80,7 +80,7 @@ export default function MatchCard({
           <span className="text-[10px] text-text-muted/70 tracking-wider">· {fmtTime(m.time24)}</span>
         )}
         <span className={`ml-auto text-[9px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${est.className}`}>
-          {est.label}
+          {m.status==='walkover'&&!m.winner?'Doble W.O.':est.label}
         </span>
       </header>
 

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {connected,rpc} from './lib/torneo-db';
+import {connected,current as currentTournament} from './lib/torneo-db';
 import { fetchConfig, fetchPlayers, fetchResults, fetchEliminationMatches, fetchGroups } from './lib/sheets';
 import { CITIES } from './lib/constants';
 import { ArrowRight, CalendarDays, ChartNoAxesColumn, ChevronRight, CircleDot, Layers, MapPin, Network, Trophy, UserRound, UsersRound } from 'lucide-react';
@@ -18,7 +18,7 @@ export default async function Dashboard() {
     fetchResults(),
     fetchEliminationMatches().catch(() => []),
     fetchGroups().catch(() => ({ groups: [], ranking: [] })),
-    connected?rpc<{title:string;mode:string}>('estado',{}).catch(()=>null):null,
+    connected?currentTournament().catch(()=>null):null,
   ]);
 
   /* ---------------- Eliminación: campeón y podio ---------------- */
@@ -26,9 +26,9 @@ export default async function Dashboard() {
   const maxRound = elimRounds.length ? elimRounds[elimRounds.length - 1] : 0;
   const firstRound = elimRounds.length ? elimRounds[0] : 0;
 
-  const finalMatch = elimination.find(m => m.round === maxRound && !m.isBye) || null;
+  const finalMatch = elimination.find(m => m.round === maxRound) || null;
   const champion = finalMatch?.winner || '';
-  const runnerUp = finalMatch && champion
+  const runnerUp = finalMatch && !finalMatch.isBye && champion
     ? (champion === finalMatch.playerA ? finalMatch.playerB : finalMatch.playerA)
     : '';
 
@@ -38,7 +38,7 @@ export default async function Dashboard() {
   const podium = champion
     ? [
         { pos: 1 as const, player: champion, round: maxRound, label: finalMatch?.roundName || 'Final' },
-        { pos: 2 as const, player: runnerUp, round: maxRound, label: finalMatch?.roundName || 'Final' },
+        ...(runnerUp?[{ pos: 2 as const, player: runnerUp, round: maxRound, label: finalMatch?.roundName || 'Final' }]:[]),
         ...semiLosers.slice(0, 2).map((p, i) => ({
           pos: (3 + i) as 3 | 4,
           player: p,
@@ -81,7 +81,7 @@ export default async function Dashboard() {
 
   const stage = champion
     ? 'Torneo finalizado'
-    : elimination.length > 0 && playedGroup===results.length
+    : finalMatch?.status==='walkover'&&elimPlayed===elimReal.length&&playedGroup===results.length?'Final sin campeón': elimination.length > 0 && playedGroup===results.length
       ? `En ${shortRoundName(currentRoundName(elimination, elimRounds))}`
       : playedGroup > 0
         ? 'Fase de grupos'

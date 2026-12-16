@@ -152,7 +152,7 @@ export interface RankingGroupRow {
   categoryOrCity: string;
   carambolas: number;
   entries: number;
-  average: number;
+  average: number | null;
   points: number;
   /* Columnas que explican el orden. Opcionales: la hoja puede venir
    * con el formato viejo, de siete columnas, y entonces no están. */

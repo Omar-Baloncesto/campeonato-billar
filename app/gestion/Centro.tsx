@@ -1,17 +1,17 @@
 'use client';
 import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
-import {tournamentAverage} from '../lib/wo';
+import {tournamentAverage,excluded} from '../lib/wo';
 import {fmtAvg} from '../lib/format';
-import {titleOf,modeOf,norm,toISO,time24,type Match,type Result,type Archive} from '../lib/competencia';
+import {titleOf,norm,toISO,time24,type Match,type Result,type Category,categories} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
 import Nuevo,{type Send} from './Nuevo';
 import './centro.css';
 
 const pool=String(sport)==='billar';
 const id=(m:Match)=>m.stage+m.index;
-type Props={book:Book;archives:Archive[];send:Send;planilla?:(id:string)=>void};
-export default function Centro({book,archives,send,planilla}:Props){
+type Props={book:Book;category:Category;empty:boolean;archive:()=>void;history:()=>void;send:Send;planilla?:(id:string)=>void};
+export default function Centro({book,category,empty,archive,history,send,planilla}:Props){
   const [create,toggle]=useState(false);
   const [ranking,view]=useState(false);
   const [q,search]=useState(''),[stage,select]=useState(''),[status,filter]=useState('');
@@ -21,8 +21,13 @@ export default function Centro({book,archives,send,planilla}:Props){
   const dialog=useRef<HTMLDialogElement>(null);
   const all=matches(book),win=champion(book),done=all.filter(m=>m.done).length;
   const selected=all.find(m=>m.index===edit?.index&&m.stage===edit?.stage);
-  const woWinner=selected?.stage==='Eliminación'&&edit?.absent?(edit.absent==='A'?selected.away:selected.home):'';
-  const average=woWinner&&selected?tournamentAverage(book,woWinner,selected.index):null;
+  const woWinner=selected&&edit?.absent&&edit.absent!=='AB'?(edit.absent==='A'?selected.away:selected.home):'';
+  const average=woWinner&&selected?tournamentAverage(book,woWinner,selected.index,selected.stage):null;
+  const out=excluded(book);
+  const repeated=selected?.stage==='Grupos'&&edit?.absent?[selected.home,selected.away].filter((name,i)=>
+    edit.absent.includes(i?'B':'A')&&!selected.absent?.includes(i?'B':'A')&&all.some(m=>
+      m!==selected&&m.stage==='Grupos'&&!m.automatic&&m.absent?.includes(m.home===name?'A':m.away===name?'B':'-'))):[];
+  const locked=all.some(m=>m.stage==='Eliminación'&&m.done);
   const visible=all.filter(m=>(!stage||stage===m.stage)&&(!status||(status==='played'?m.done:!m.done&&!m.blocked))&&
     norm([m.home,m.away,m.label,m.date,m.stage].join(' ')).includes(norm(q)));
   const order=(m:Match)=>m.done?2:m.blocked?1:0;
@@ -36,8 +41,9 @@ export default function Centro({book,archives,send,planilla}:Props){
   function close(){set(null);dialog.current?.close();warn('');}
   async function save(clear=false){
     if(!edit||!selected||busy)return;
-    if(!clear&&woWinner&&selected.done&&selected.absent!==edit.absent&&
-      !confirm('¿Reemplazar el resultado guardado por un W.O. a favor de '+woWinner+'? Se retirarán las estadísticas de este partido.'))return;
+    if(!clear&&repeated.length&&!confirm('Segunda ausencia de '+repeated.join(', ')+'. Se aplicará W.O. general a sus partidas de grupos. ¿Confirmar?'))return;
+    if(!clear&&edit.absent&&selected.done&&selected.absent!==edit.absent&&
+      !confirm('¿Reemplazar el resultado guardado por un '+(woWinner?'W.O. a favor de '+woWinner:'doble W.O.')+'? Se retirarán las estadísticas de este partido.'))return;
     if(clear&&!confirm('¿Anular el marcador y retirar las estadísticas de este partido? Se conserva la programación.'))return;
     wait(true);warn('');
     try{
@@ -45,26 +51,18 @@ export default function Centro({book,archives,send,planilla}:Props){
       info(selected.label+' · '+(clear?'Resultado anulado.':'Guardado.')+' Clasificación actualizada.');close();
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  async function restore(a:Archive){
-    if(!confirm('¿Volver a publicar «'+a.title+'»? Se archivará el campeonato actual con sus resultados.'))return;
-    wait(true);warn('');
-    try{await send({action:'restore',id:a.id});reset();info('Campeonato recuperado.');}
-    catch(e){warn((e as Error).message);}finally{wait(false);}
-  }
-  if(create)return <Nuevo book={book} send={send} close={()=>{reset();toggle(false);}}/>;
+  if(create||empty)return <Nuevo category={category} empty={empty} book={book} send={send} close={()=>{reset();toggle(false);}} history={history}/>;
   return <div className="org">
     <div className="org-card org-cover">
-      <div className="mg-top"><div><small>{modeOf(book)} · {win?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
-        <button disabled={busy} className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button></div>
-      <div className="mg-top"><b>{win?'Campeón · '+win:'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
+      <div className="mg-top"><div><small>{categories[category]} · {win||done===all.length?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
+        <div className="mg-actions"><button disabled={busy} onClick={()=>toggle(true)}>+ Nuevo campeonato</button>
+        <button className="mg-main" disabled={busy} onClick={archive}>Guardar y crear otro</button></div></div>
+      <div className="mg-top"><b>{win?'Campeón · '+win:done===all.length?'Final sin campeón':'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <progress value={done} max={all.length||1}/>
       {book.__torneo?.[0]?.[4]&&<b>Suplente · {book.__torneo[0][4]}</b>}
     </div>
-    <details className="org-card"><summary>Campeonatos anteriores · {archives.length}</summary>
-      {!archives.length&&<p>Al publicar el siguiente campeonato, el actual quedará aquí con todos sus resultados.</p>}
-      {archives.map(a=><div className="mg-top org-line" key={a.id}><div><b>{a.title}</b> · {a.mode}<div>{new Date(a.date).toLocaleString('es-CO')}</div></div>
-        <button disabled={busy} onClick={()=>restore(a)}>Recuperar</button></div>)}
-    </details>
+    {!!out.size&&<p className="mg-hint">W.O. general por reincidencia en grupos · {[...out].join(', ')}. Para revertirlo, corrige la ausencia registrada. Se conservan las actas originales.</p>}
+    {locked&&<p className="mg-hint">El cuadro de eliminación ya se jugó total o parcialmente. Corregir grupos actualiza sus estadísticas y conserva todos los cruces de eliminación.</p>}
     {error&&!edit&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <div className="org-board">
       <div className="org-card">
@@ -77,9 +75,9 @@ export default function Centro({book,archives,send,planilla}:Props){
         {!visible.length&&<button onClick={reset}>Sin coincidencias · Ver todos</button>}
         {visible.map(m=><div key={id(m)} className="org-game">
           <div><span>{m.label} · {m.date||'Sin fecha'} {m.time} {m.absent&&' · '+(m.absent.startsWith('R')?'Retiro':'W.O.')}</span>
-            {[m.home,m.away].map((v,i)=><div key={i} className="org-side"><strong>{v||'Por definir'}</strong><b>{m.stage==='Eliminación'&&m.absent?(m.absent===(i?'B':'A')?'Ausente':'Ganó por W.O.'):m.done?m.scores[i]:'–'}</b></div>)}
+            {[m.home,m.away].map((v,i)=><div key={i} className="org-side"><strong>{v||'Por definir'}</strong><b>{m.absent?(m.absent.includes(i?'B':'A')?'Ausente':'Ganó por W.O.'):m.done?m.scores[i]:'–'}</b></div>)}
           </div>
-          <button onClick={()=>open(m)}>{m.done?'Editar':m.blocked?'Programar':'Registrar'}</button>
+          <button onClick={()=>open(m)}>{m.automatic?'Ver W.O.':m.done?'Editar':m.blocked?'Programar':'Registrar'}</button>
         </div>)}
       </div>
       <div className="org-card org-rank"><small>{!ranking&&book.RankingFinal[2]?.[1]?'Eliminación':'Ranking de grupos'}</small><h2>Clasificación</h2>
@@ -93,11 +91,15 @@ export default function Centro({book,archives,send,planilla}:Props){
         <fieldset disabled={busy}>
           <div className="org-grid"><label>{!pool&&!selected.key?'Fecha de la fase':'Fecha'}<input type="date" value={edit.date} onChange={e=>set({...edit,date:e.target.value})}/></label>
             <label>Hora<input type="time" value={edit.time} onChange={e=>set({...edit,time:e.target.value})}/></label></div>
-          {selected.blocked?<p>Podrás registrar el resultado cuando se conozcan los dos clasificados.</p>:<>
+          {selected.automatic?<p>W.O. general por reincidencia. Para revertirlo, corrige una de las ausencias originales. Puedes cambiar la fecha y la hora.</p>:selected.blocked?<p>Podrás registrar el resultado cuando se conozcan los dos clasificados.</p>:<>
             <label>Tipo de resultado<select disabled={busy} value={edit.absent} onChange={e=>{warn('');set({...edit,absent:e.target.value});}}>
               <option value="">Partido normal</option><option value="A">W.O. · Faltó {selected.home}</option><option value="B">W.O. · Faltó {selected.away}</option>
-              {edit.stage==='Grupos'&&<option value="AB">W.O. · Faltaron ambos</option>}
+              <option value="AB">W.O. · Faltaron ambos</option>
             </select></label>
+            {selected.stage==='Grupos'&&locked&&<p className="mg-hint">Esta corrección conserva los cruces ya sorteados y los resultados de eliminación.</p>}
+            {edit.absent&&<p className="mg-hint">UMB · Art. 42. Salvo fuerza mayor, espera 15 minutos desde la hora programada. La reincidencia implica exclusión. El art. 75 calcula el promedio con carambolas y entradas reales.</p>}
+            {edit.absent==='AB'&&<div className="org-box" role="status"><strong>Doble W.O. · 0 puntos para cada uno</strong>
+              <p>Regla del club. Sin ganador, carambolas, entradas ni promedio. {edit.stage==='Eliminación'&&(selected===all.at(-1)?'La final quedará sin campeón.':'Ninguno avanza. El siguiente rival tendrá pase libre.')}</p></div>}
             {woWinner&&<div className="org-box" aria-live="polite">
               <strong>Gana por W.O. · {woWinner}</strong>
               <p>2 puntos de partido para quien se presentó. Sin carambolas, entradas ni promedio en este encuentro.</p>
@@ -117,8 +119,8 @@ export default function Centro({book,archives,send,planilla}:Props){
           </>}
         </fieldset>
         {error&&<p role="alert">{error}</p>}
-        <div className="mg-actions">{selected.done&&<button type="button" className="mg-delete" disabled={busy} onClick={()=>save(true)}>Anular marcador</button>}
-          <button className="mg-main" disabled={busy}>{busy?'Guardando…':'Guardar cambios'}</button></div>
+        <div className="mg-actions">{selected.done&&!selected.automatic&&<button type="button" className="mg-delete" disabled={busy} onClick={()=>save(true)}>Anular marcador</button>}
+          <button className="mg-main" disabled={busy||selected.automatic&&edit.date===toISO(selected.date)&&edit.time===time24(selected.time)}>{busy?'Guardando…':'Guardar cambios'}</button></div>
       </form>}
     </dialog>
   </div>;

@@ -157,3 +157,9 @@ main input,main select {font-size: max(16px,1em)}
   .hero-sub {font-size:10px}
   .summary a {padding-inline:10px}
 }
+
+.tournament-switch{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:16px auto 0;padding:0 10px}
+.tournament-switch button{border:1px solid var(--color-border-light);padding:9px 13px;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer}
+.tournament-switch button[aria-pressed=true]{background:#6ce3ba;color:#092428}
+.tournament-switch button:disabled{opacity:.52;cursor:default}
+@media(max-width:540px){.tournament-switch button{font-size:12px;padding:9px 6px}}

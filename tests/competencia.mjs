@@ -119,7 +119,7 @@ for(const mode of ['Individual','Parejas'])for(const side of ['A','B']){
     const loser=side==='A'?first.home:first.away;
     const avg=tournamentAverage(b,winner,-1);
     assert.ok(avg>0);
-    assert.throws(()=>score(structuredClone(b),first,'AB'),/un solo ausente/);
+    assert.throws(()=>score(structuredClone(b),first,'C'),/no válida/);
     score(b,first,side);
     const rows=b['Eliminación Simple'];
     assert.equal(rows[first.index][10],winner);
@@ -165,4 +165,78 @@ test('Un pase libre no es un W.O. y el promedio sin entradas queda vacío',()=>{
   assert.ok(parseElimination(rows).filter(m=>!m.isBye).every(m=>m.status==='walkover'&&m.averageA===null&&m.averageB===null));
   b.RankingFinal[1]=['Ranking','Jugador','Categoría','Hasta dónde llegó','% de su objetivo','Promedio','Partidas','Carambolas','Entradas'];
   assert.equal(parseRankingFinal(b.RankingFinal)[0].average,null);
+});
+
+const {parseResults}=require('../app/lib/parsers.ts');
+for(const mode of ['Individual','Parejas'])for(const wo of ['A','B','AB']){
+  test(mode+' · grupos, W.O. '+wo+' y corrección sin reiniciar eliminación',()=>{
+    const b=blank();start(b,setup(2,1,mode),'wo');normalizeRows(b);
+    const m=matches(b)[0];score(b,m,wo);
+    const r=parseResults(b.RESULTADOS)[0];
+    assert.equal(r.winner,wo==='AB'?'':wo==='A'?m.away:m.home);
+    assert.equal(r.status,'walkover');assert.equal(r.averageA,null);
+    for(const p of parseGroupStandings(b.GRUPOS)[0].standings){
+      assert.equal(p.totalPts,p.player===r.winner?2:0);
+      assert.equal(p.played,1);assert.equal(p.totalCA,0);assert.equal(p.totalCR,0);
+      assert.equal(tournamentAverage(b,p.player,-1),null);
+    }
+    score(b,matches(b).at(-1));
+    const ko=structuredClone(b['Eliminación Simple']);
+    score(b,m);score(b,m,'A');score(b,m,'B');score(b,m,'AB');
+    assert.deepEqual(b['Eliminación Simple'],ko);
+    assert.equal(champion(b),ko.at(-1)[10]);
+  });
+}
+test('Doble ausencia · avance con vacante, dos vacantes y final sin ganador',()=>{
+  const b=blank();start(b,setup(4,1),'wo');normalizeRows(b);
+  for(const m of matches(b).filter(m=>m.stage==='Grupos'))score(b,m);
+  const [left,right,last]=matches(b).filter(m=>m.stage==='Eliminación');
+  score(b,left,'AB');assert.equal(champion(b),'');
+  score(b,right,'A');assert.equal(champion(b),right.away);
+  assert.equal(matches(b).length,8);
+  score(b,right,'AB');assert.equal(champion(b),'');
+  score(b,left,'A');score(b,right,'B');score(b,last,'AB');
+  assert.equal(champion(b),'');assert.equal(matches(b).at(-1).done,true);
+  assert.ok(!podium(b).some(r=>r[1].includes('CAMPEÓN')));
+  score(b,last);assert.ok(champion(b));
+});
+test('Fechas inclusivas, días de juego, capacidad, mesas y reprogramación',()=>{
+  const b=blank(),s={...setup(10,3),end:'2027-01-13',weekdays:[1,3,5],until:'21:00'};
+  assert.throws(()=>start(blank(),{...s,end:s.start},'corto'),/turnos/);
+  assert.throws(()=>start(blank(),{...s,weekdays:[]},'sin dias'),/días/);
+  start(b,s,'dias');normalizeRows(b);
+  const ms=matches(b),used=new Set();
+  for(const m of ms){
+    const iso=toISO(m.date);
+    assert.ok(iso>=s.start&&iso<=s.end&&s.weekdays.includes(new Date(iso).getUTCDay()));
+    assert.ok(m.time>=s.time&&m.time<='20:00');
+    if(m.stage==='Grupos'){
+      const key=m.date+m.time+m.label.split(' · ')[0];
+      assert(!used.has(key));used.add(key);
+    }
+  }
+  assert.equal(toISO(ms.at(-1).date),s.end);
+  start(b,{...s,overrides:{Grupos1:{date:'2027-01-05',time:'10:30'}}},'editar');
+  assert.equal(matches(b)[0].time,'10:30');assert.equal(matches(b)[0].date,'05/01/2027');
+  const m=matches(b)[0];score(b,m,'AB');
+  result(b,{...matches(b)[0],date:s.start,time:'11:00'});
+  assert.equal(matches(b)[0].time,'11:00');assert.equal(matches(b)[0].absent,'AB');
+});
+
+test('Art. 42 · reincidencia reversible sin borrar actas ni aportar promedios',()=>{
+  const b=blank();start(b,setup(4,1),'repetido');normalizeRows(b);
+  const who='Persona 0';
+  const [a,c,d]=matches(b).filter(m=>[m.home,m.away].includes(who));
+  const missing=m=>m.home===who?'A':'B';
+  score(b,d);const acta=b.RESULTADOS[d.index].slice();
+  score(b,a,missing(a));score(b,c,missing(c));
+  assert.equal(matches(b)[d.index-1].automatic,true);
+  assert.equal(tournamentAverage(b,who,-1),null);
+  for(const m of matches(b).filter(m=>m.stage==='Grupos'&&!m.done))score(b,m);
+  assert(!matches(b).some(m=>m.stage==='Eliminación'&&[m.home,m.away].includes(who)));
+  assert.deepEqual(b.RESULTADOS[d.index],acta);
+  score(b,c);
+  assert.ok(tournamentAverage(b,who,-1)>0);
+  assert.deepEqual(b.RESULTADOS[d.index],acta);
+  assert.ok(matches(b).some(m=>m.stage==='Eliminación'&&[m.home,m.away].includes(who)));
 });

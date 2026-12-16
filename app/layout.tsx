@@ -4,6 +4,7 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource/barlow-condensed/latin-800.css";
 import "./globals.css";
 import "./club.css";
+import {connected,current} from './lib/torneo-db';
 import AppShell from "./components/AppShell";
 
 export const metadata: Metadata = {
@@ -11,11 +12,12 @@ export const metadata: Metadata = {
   description: "Campeonato de Billar a Tres Bandas - Club Tennis Cúcuta. Torneo individual y por parejas. Calendario, resultados y clasificación.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const panel=connected?await current().catch(()=>null):null;
   return (
     <html
       lang="es"
@@ -30,7 +32,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col">
-        <AppShell>
+        <AppShell category={panel?.category} active={panel?.active}>
           <main className="flex-1">
             {children}
           </main>

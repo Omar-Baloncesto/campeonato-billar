@@ -1,12 +1,14 @@
 import type {Book} from './gestion-model';
 
 export type Entry={name:string;partner:string;category:string;goal:number;city:string;color:string;players:string};
-export type Setup={title:string;mode:string;start:string;time:string;duration:number;days:number;size:number;
+export const categories={primera:'Individual Primera',segunda:'Individual Segunda',parejas:'Parejas'};
+export type Category=keyof typeof categories;
+export type Setup={end?:string;weekdays?:number[];until?:string;overrides?:Record<string,{date:string;time:string}>;title:string;mode:string;start:string;time:string;duration:number;days:number;size:number;
   limit:number;seconds:number;legs:number;teams:Entry[];groupCount?:number;assignment?:number[];reserve?:string};
 export type Result={stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
-export type Archive={id:string;title:string;date:string;mode:string};
+export type Archive={revision:number;category:Category;trash:boolean;id:string;title:string;date:string;mode:string};
 export type Match={stage:string;index:number;label:string;home:string;away:string;date:string;time:string;
-  scores:string[];points:string[][];done:boolean;blocked?:boolean;absent?:string;goals?:string[];key?:string};
+  scores:string[];points:string[][];done:boolean;automatic?:boolean;blocked?:boolean;absent?:string;goals?:string[];key?:string};
 
 export const nameOf=(e:Entry)=>e.partner?e.name+' / '+e.partner:e.name;
 export const norm=(x:string)=>x.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
