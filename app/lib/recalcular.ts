@@ -6,6 +6,14 @@ const ratio=(n:string,d:string)=>n!==''&&n!=null&&d!==''&&d!=null?fmt(+d?+n/+d:0
 const has=(row:string[],...cols:number[])=>cols.every(i=>!!row[i]);
 const real=(n:string)=>!!n&&n!=='BYE';
 const numeric=(r:string[])=>Number(r[0])>0;
+function byPlayer(rows:string[][]){
+  const map=new Map<string,string[][]>();
+  for(const r of rows)for(const name of [r[2],r[6]])if(real(name)){
+    const games=map.get(name)??[];
+    games.push(r);map.set(name,games);
+  }
+  return map;
+}
 
 export function groups(book:Book){
   const results=book.RESULTADOS.slice(1).filter(numeric);
@@ -16,36 +24,44 @@ export function groups(book:Book){
     r[14]=r[3]?pct(+r[3]/a):'';r[15]=r[7]?pct(+r[7]/b):'';
   }
   const table=book.GRUPOS;
+  const slots=table[1].filter(c=>/^CA P\d+$/i.test(c)).length||4;
+  const totalCA=2+slots,totalCR=3+slots*2,ptsStart=totalCR+2,totalPts=ptsStart+slots,rank=totalPts+5;
+  const gamesByName=byPlayer(results),players=new Map(book.JUGADORES.slice(1).map(p=>[p[1],p]));
   const stats=table.filter(numeric).map(row=>{
-    const name=row[1], player=book.JUGADORES.find(p=>p[1]===name);
-    const games=results.filter(r=>r[2]===name||r[6]===name);
-    if(games.length>4)throw Error('El formato actual permite hasta cinco integrantes por grupo.');
+    const name=row[1], player=players.get(name);
+    const games=gamesByName.get(name)||[];
+    if(games.length>slots)throw Error('El calendario supera los partidos previstos para '+name+'. Revisa los cruces.');
     let made=0,against=0,adv=0,pts=0,car=0,entries=0;
-    for(let i=0;i<4;i++){
+    for(let i=0;i<slots;i++){
       const r=games[i],a=r?.[2]===name;
       const x=r?.[a?3:7]||'', y=r?.[a?7:3]||'';
-      row[2+i]=x;row[7+i]=y;
+      row[2+i]=x;row[totalCA+1+i]=y;
       made+=+x;against+=+y;
       const gap=r?+x/(+r[a?12:13]||1)- +y/(+r[a?13:12]||1):0;
       adv+=gap;
-      row[13+i]=x&&y?(gap>0?'2':gap<0?'0':'1'):'';
-      pts+=+row[13+i];
+      row[ptsStart+i]=x&&y?(gap>0?'2':gap<0?'0':'1'):'';
+      pts+=+row[ptsStart+i];
       if(r&&r[11]!=='SI'){car+=+x;entries+=+r[a?4:8]||0;}
     }
     const count=games.length||1;
-    row[6]=String(made);row[11]=String(against);row[12]=fmt(adv);
-    row[17]=String(pts);row[18]=fmt(pts/count);row[19]=fmt(adv/count);
+    row[totalCA]=String(made);row[totalCR]=String(against);row[totalCR+1]=fmt(adv);
+    row[totalPts]=String(pts);row[totalPts+1]=fmt(pts/count);row[totalPts+2]=fmt(adv/count);
     return {row,name,category:player?.[3]||'',group:player?.[2]||'',made,car,entries,adv,pts,pp:pts/count,ap:adv/count,order:0};
   });
+  const byGroup=new Map<string,typeof stats>();
   for(const p of stats){
-    p.order=1+stats.filter(q=>q.group===p.group&&(q.pts-p.pts||q.adv-p.adv||q.made-p.made)>0).length;
-    p.row[20]=String(p.order);
+    const group=byGroup.get(p.group)??[];
+    group.push(p);byGroup.set(p.group,group);
+  }
+  for(const p of stats){
+    p.order=1+byGroup.get(p.group)!.filter(q=>(q.pts-p.pts||q.adv-p.adv||q.made-p.made)>0).length;
+    p.row[totalPts+3]=String(p.order);
   }
   stats.sort((a,b)=>a.order-b.order||b.pp-a.pp||b.ap-a.ap||b.made-a.made);
   stats.forEach((p,i)=>{
-    p.row[21]=String(i+1);
-    const row=table[i+1];while(row.length<22)row.push('');
-    row[22]=String(i+1);row[23]=p.name;
+    p.row[totalPts+4]=String(i+1);
+    const row=table[i+1];while(row.length<rank)row.push('');
+    row[rank]=String(i+1);row[rank+1]=p.name;
     book.RankingGrupos[i+2]=[String(i+1),p.name,p.category,p.group,String(p.order),String(p.pts),
       fmt(p.pp),fmt(p.ap),String(p.car),String(p.entries),fmt(p.entries?p.car/p.entries:0)];
   });
@@ -74,8 +90,9 @@ export function groups(book:Book){
 export function knockout(book:Book,edited?:string[],before?:string[]){
   const all=book['Eliminación Simple'].filter(numeric);
   const max=Math.max(...all.map(r=>+r[0]));
-  if(max>10)throw Error('Revisa el número de ronda.');
+  if(max>all.length)throw Error('Revisa el número de ronda.');
   const roster=book['Base de Datos'].slice(2).filter(r=>r[1]);
+  const goals=new Map(roster.map(p=>[p[1],p[4]]));
   let previous:string[][]=[];
   for(let round=1;round<=max;round++){
     const matches=all.filter(r=>+r[0]===round);
@@ -89,8 +106,8 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
         if(before?.[3]!==r[3]||before?.[4]!==r[4])r[5]=ratio(r[4],r[3]);
         if(before?.[7]!==r[7]||before?.[8]!==r[8])r[9]=ratio(r[8],r[7]);
       }
-      r[11]=roster.find(p=>p[1]===r[2])?.[4]||'';
-      r[12]=roster.find(p=>p[1]===r[6])?.[4]||'';
+      r[11]=goals.get(r[2])||'';
+      r[12]=goals.get(r[6])||'';
       const gap=(+r[11]&&+r[12]?+r[4]*+r[12]- +r[8]*+r[11]:+r[4]- +r[8])||+r[4]*+r[7]- +r[8]*+r[3];
       r[10]=!r[2]||!r[6]||(!real(r[2])&&!real(r[6]))?'':r[6]==='BYE'?r[2]:r[2]==='BYE'?r[6]:
         !has(r,4,8)?'':gap>=0?r[2]:r[6];
@@ -99,9 +116,10 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
   }
   const final=previous[0]?.[10];
   const ranking=book.RankingFinal;
+  const gamesByName=byPlayer(all),seeds=new Map(ranking.map((r,i)=>[r[15],i]));
   const labels=['Final','Semifinal','Cuartos de final','Octavos de final','Dieciseisavos de final','Treintaidosavos de final'];
   const ranked=roster.map(p=>{
-    const name=p[1],games=all.filter(r=>r[2]===name||r[6]===name);
+    const name=p[1],games=gamesByName.get(name)||[];
     const round=Math.max(0,...games.map(r=>+r[0]));
     let car=0,entries=0,metas=0,played=0,wins=0;
     for(const r of games){
@@ -112,7 +130,7 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
     }
     const label=final===name?'CAMPEÓN':wins===played?'EN JUEGO':round===max?'SUBCAMPEÓN':labels[max-round]||'Ronda '+round;
     const order=final===name?max+1:round+(wins===played ? 0.5 : 0);
-    const seed=ranking.findIndex(r=>r[15]===name);
+    const seed=seeds.get(name)??-1;
     return {name,category:p[2],label,order,car,entries,played,wins,round,seed,avg:entries?car/entries:0,performance:metas?car/metas:0};
   }).filter(p=>p.round).sort((a,b)=>b.order-a.order||b.performance-a.performance||b.avg-a.avg||a.seed-b.seed);
   ranked.forEach((p,i)=>{

@@ -52,6 +52,7 @@ export default function Centro({book,archives,send,planilla}:Props){
         <button disabled={busy} className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button></div>
       <div className="mg-top"><b>{win?'Campeón · '+win:'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <progress value={done} max={all.length||1}/>
+      {book.__torneo?.[0]?.[4]&&<b>Suplente · {book.__torneo[0][4]}</b>}
     </div>
     <details className="org-card"><summary>Campeonatos anteriores · {archives.length}</summary>
       {!archives.length&&<p>Al publicar el siguiente campeonato, el actual quedará aquí con todos sus resultados.</p>}

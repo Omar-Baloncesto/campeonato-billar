@@ -9,7 +9,7 @@ import Centro from './Centro';
 async function call(method='GET',body?:object) {
   const res=await fetch('/api/gestion',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
     body:body?JSON.stringify(body):undefined});
-  const data=await res.json();
+  const data=await res.json().catch(()=>{throw Error('No se recibió el calendario completo. Prueba con más grupos o comprueba la conexión.');});
   if(!res.ok)throw Error(data.error||'No se pudo consultar la aplicación.');
   return data;
 }

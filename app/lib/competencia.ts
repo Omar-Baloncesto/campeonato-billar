@@ -2,7 +2,7 @@ import type {Book} from './gestion-model';
 
 export type Entry={name:string;partner:string;category:string;goal:number;city:string;color:string;players:string};
 export type Setup={title:string;mode:string;start:string;time:string;duration:number;days:number;size:number;
-  limit:number;seconds:number;legs:number;teams:Entry[]};
+  limit:number;seconds:number;legs:number;teams:Entry[];groupCount?:number;assignment?:number[];reserve?:string};
 export type Result={stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
 export type Archive={id:string;title:string;date:string;mode:string};
 export type Match={stage:string;index:number;label:string;home:string;away:string;date:string;time:string;

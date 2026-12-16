@@ -245,7 +245,7 @@ export function parseGroupStandings(rows: string[][]): GroupData[] {
   for (const row of rows) {
     // Encabezado de grupo: "GRUPO 3" (la celda combinada empieza en A o B)
     const headerText = `${cell(row, 0)} ${cell(row, 1)}`;
-    const groupMatch = headerText.match(/GRUPO\s+(\d+)/i);
+    const groupMatch = headerText.trim().match(/^GRUPO\s+(\d+)$/i);
     if (groupMatch) {
       const number = parseInt(groupMatch[1], 10);
       current = groups.find(g => g.number === number) || null;

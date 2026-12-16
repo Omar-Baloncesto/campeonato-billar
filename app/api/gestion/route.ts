@@ -82,6 +82,9 @@ export async function PATCH(req:NextRequest){
       for(let i=0;i<row.length;i++)row[i]??='';
     }
     const affected=state.sections.filter(s=>JSON.stringify(book[s.name])!==JSON.stringify(s.rows)).map(s=>s.name);
+    if(input.edit.action==='new'&&Buffer.byteLength(JSON.stringify(book))>3_500_000){
+      return fail('Esta distribución genera demasiados datos para el panel. Utiliza más grupos antes de publicar.');
+    }
     if(input.preview)return json({affected,matches:matches(book)});
     await commit(state,book);
     revalidatePath('/','layout');

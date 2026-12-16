@@ -276,7 +276,8 @@ function esLaHoja(sheetName: string, rows: string[][]): boolean {
  * que dice «todavía no hay datos» que una que enseña datos de otro sitio.
  */
 export async function fetchSheet(sheetName: string, range?: string): Promise<string[][]> {
-  if (connected) return rowsFor(sheetName, range);
+  // Los rangos fijos solo describen el libro legado de Google.
+  if (connected) return rowsFor(sheetName);
   const intentos: string[] = [];
 
   async function intentar(urls: string[]): Promise<string[][] | null> {

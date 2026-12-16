@@ -27,7 +27,8 @@ export function change(book:Book, edit:Edit) {
     source[index]=[];
     return before;
   }
-  if(!Array.isArray(row) || row.length>80 || !row.every(v=>typeof v==='string' && v.length<=3000 && !v.includes('\u0000')) ||
+  const maxWidth=section==='GRUPOS'?source.reduce((w,r)=>Math.max(w,r.length),80):80;
+  if(!Array.isArray(row) || row.length>maxWidth || !row.every(v=>typeof v==='string' && v.length<=3000 && !v.includes('\u0000')) ||
     !row.some(v=>v.trim())) throw Error('Comprueba los valores de la fila.');
   if(index>=sections[section].header && ['EQUIPOS','JUGADORES','Base de Datos'].includes(section) && (row[0]||row[1])){
     if(!row[0]?.trim() || !row[1]?.trim()) throw Error('Faltan el identificador o el nombre.');

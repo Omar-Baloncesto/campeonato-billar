@@ -2,14 +2,16 @@ import type {Book} from './gestion-model';
 import {type Setup,type Result,type Match,unique,validate,integer,nameOf,slot,roundRobin,validateResult,dateText,blanks,manual,time24,toISO} from './competencia';
 import {groups,apply} from './recalcular';
 import {roundNameFor} from './rounds';
+import {bucketsFor,headers} from './distribucion';
 
 export function start(b:Book,s:Setup,id:string){
   validate(s);
   const pairs=s.mode==='Parejas',n=s.teams.length;
   if(!['Individual','Parejas'].includes(s.mode))throw Error('Selecciona la modalidad.');
-  integer(n,2,64,pairs?'El número de parejas':'El número de jugadores');
-  integer(s.size,2,5,'El tamaño de grupo');integer(s.limit,1,999,'El límite de entradas');integer(s.seconds,1,600,'El tiempo por entrada');
-  unique(s.teams.flatMap(e=>pairs?[e.name,e.partner]:[e.name]));
+  integer(s.limit,1,999,'El límite de entradas');integer(s.seconds,1,600,'El tiempo por entrada');
+  const reserve=s.reserve?.trim()||'';
+  if(reserve&&(!pairs||reserve.includes('/')))throw Error('Revisa el nombre del suplente.');
+  unique([...s.teams.flatMap(e=>pairs?[e.name,e.partner]:[e.name]),...(reserve?[reserve]:[])]);
   if(!pairs&&s.teams.some(e=>e.partner))throw Error('El torneo individual admite un solo jugador por inscripción.');
   if(s.teams.some(e=>e.name.includes('/')||e.partner.includes('/')||(!pairs&&!['Primera','Segunda'].includes(e.category))))throw Error('Revisa la categoría y los nombres. Escribe cada persona en su propio campo sin barras.');
   const names=s.teams.map(nameOf);
@@ -18,23 +20,28 @@ export function start(b:Book,s:Setup,id:string){
   const category=pairs?'Parejas':new Set(s.teams.map(t=>t.category)).size>1?'Mixta':s.teams[0].category;
   const first=s.teams.find(t=>t.category==='Primera')?.goal||s.teams[0].goal;
   const second=s.teams.find(t=>t.category==='Segunda')?.goal||first;
-  const totalGroups=Math.min(Math.floor(n/2),Math.max(1,Math.floor(n/s.size),Math.ceil(n/5)));
-  const buckets=Array.from({length:totalGroups},()=>[] as number[]);
+  const buckets=bucketsFor(s),totalGroups=buckets.length;
+  const assignment:number[]=[];
+  buckets.forEach((group,g)=>group.forEach(i=>{assignment[i]=g+1;}));
+  const slots=buckets.reduce((max,group)=>Math.max(max,group.length-1),4);
+  // El calendario crece con los cruces, y la tabla con los partidos del grupo mayor.
+  const games=buckets.reduce((sum,g)=>sum+g.length*(g.length-1)/2,0);
+  if(games*100+n*slots*9>4_000_000)throw Error('El calendario es demasiado grande para cargarlo completo. Distribuye los inscritos en más grupos.');
+  const groupHeaders=headers(slots);
+  const weekday=new Intl.DateTimeFormat('es-CO',{weekday:'long',timeZone:'UTC'});
   const base=b['Base de Datos'];
-  b.__torneo=[[id,s.title,s.mode,s.start],...s.teams.map(e=>[e.name,e.partner])];
+  b.__torneo=[[id,s.title,s.mode,s.start,reserve],...s.teams.map(e=>[e.name,e.partner])];
   b.CONFIGURACION=[['CONFIGURACION DEL TORNEO'],[],['Numero total de jugadores',String(n)],['Jugadores por grupo',String(s.size)],
     ['Categoria',category],['Carambolas primera categoría',String(first)],['Carambolas segunda categoría',String(second)],
     ['Limite de entradas',String(s.limit)],['Tiempo por entrada (segundos)',String(s.seconds)],
     ['Carambolas - Semifinal',String(first)],['Carambolas - Final',String(first)]];
   b['Base de Datos']=[[s.title],base[1]];
   b.JUGADORES=[b.JUGADORES[0]];
-  const groupHeaders=b.GRUPOS[1].slice(0,22);
   b.GRUPOS=[];
   for(const [i,t] of s.teams.entries()){
-    const g=i%totalGroups,cat=pairs?'Parejas':t.category;
-    buckets[g].push(i);
+    const cat=pairs?'Parejas':t.category;
     b['Base de Datos'].push([String(i+1),names[i],cat,t.city,String(t.goal)]);
-    b.JUGADORES.push([String(i+1),names[i],String(g+1),cat,'SI',t.city]);
+    b.JUGADORES.push([String(i+1),names[i],String(assignment[i]),cat,'SI',t.city]);
   }
   b.FIXTURE_GRUPOS=[['Grupo','Partido','Jugador A','Meta A','Jugador B','Meta B','Fecha','Hora','Mesa']];
   b.RESULTADOS=[b.RESULTADOS[0]];
@@ -45,7 +52,7 @@ export function start(b:Book,s:Setup,id:string){
     const group=String(g+1),rounds=roundRobin(bucket.length);
     days=Math.max(days,rounds.length);
     b.GRUPOS.push(['','GRUPO '+group],[...groupHeaders]);
-    bucket.forEach((index,pos)=>b.GRUPOS.push([String(pos+1),names[index],...blanks(20)]));
+    bucket.forEach((index,pos)=>b.GRUPOS.push([String(pos+1),names[index],...blanks(groupHeaders.length-2)]));
     b.GRUPOS.push([]);
     let m=0;
     rounds.forEach((games,day)=>games.forEach(([ai,bi],j)=>{
@@ -54,10 +61,10 @@ export function start(b:Book,s:Setup,id:string){
       const number=String(++m);
       b.FIXTURE_GRUPOS.push([group,number,x,goalA,y,goalB,date,time,group]);
       b.RESULTADOS.push([group,number,x,'','','',y,'','','','','',goalA,goalB,'','']);
-      schedule.push([date,new Intl.DateTimeFormat('es-CO',{weekday:'long',timeZone:'UTC'}).format(new Date(date.split('/').reverse().join('-'))),time,'Grupo '+group,number,x,goalA,y,goalB]);
+      schedule.push([date,weekday.format(new Date(date.split('/').reverse().join('-'))),time,'Grupo '+group,number,x,goalA,y,goalB]);
     }));
   });
-  b.GRUPOS[0]=['','GRUPO 1',...blanks(20),'Clasif','Ranking Jugadores'];
+  b.GRUPOS[0]=['','GRUPO 1',...blanks(groupHeaders.length-2),'Clasif','Ranking Jugadores'];
   b.Calendario=[['CALENDARIO · FASE DE GRUPOS'],[schedule.length+' partidos · '+days+' jornadas'],b.Calendario[2],...schedule.sort((a,c)=>(a[0].split('/').reverse().join('')+a[2]).localeCompare(c[0].split('/').reverse().join('')+c[2]))];
   const rounds=Math.ceil(Math.log2(n)),header=b['Eliminación Simple'][2];
   b['Eliminación Simple']=[['ELIMINACIÓN SIMPLE']];

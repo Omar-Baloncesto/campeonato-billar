@@ -66,7 +66,7 @@ export function parseLeague(json: string): League | null {
   try {
     const data: League = JSON.parse(json);
     const {teams, target, scores} = data;
-    if (!Array.isArray(teams) || teams.length < 2 || teams.length > 32 ||
+    if (!Array.isArray(teams) || teams.length < 2 ||
         !teams.every(t => Array.isArray(t) && t.length === 2 && t.every(n => typeof n === 'string')) ||
         validateTeams(teams) || !inRange(target,999) || !target ||
         !scores || typeof scores !== 'object' || Array.isArray(scores)) return null;

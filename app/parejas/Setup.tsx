@@ -65,9 +65,9 @@ export default function Setup({roster, defaultTarget, initial, start, cancel}: P
           </fieldset>
         ))}
       </div>
-      {teams.length < 32 && <button className="club-btn" type="button" onClick={() => setTeams([...teams,['','']])}>
+      <button className="club-btn" type="button" onClick={() => setTeams([...teams,['','']])}>
         <Plus size={17} />Añadir pareja
-      </button>}
+      </button>
       <div className="setup-bottom">
         <label>Meta de carambolas
           <input required name="target" type="number" inputMode="numeric" step="1" min="1" max="999" defaultValue={defaultTarget}/>

@@ -8,7 +8,7 @@ import StatCard from '../components/StatCard';
 import { EMPTY } from '../lib/format';
 import type { Player } from '../data/types';
 
-export default function JugadoresClient({ players }: { players: Player[] }) {
+export default function JugadoresClient({ players,pairs,reserve }: { players: Player[];pairs?:boolean;reserve?:string }) {
   const [groupFilter, setGroupFilter] = useState('all');
   const [cityFilter, setCityFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -53,17 +53,18 @@ export default function JugadoresClient({ players }: { players: Player[] }) {
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
           <h2 className="text-xl md:text-2xl font-black tracking-wider uppercase gradient-text">
-            Jugadores
+            {pairs?'Parejas':'Jugadores'}
           </h2>
           <span className="text-sm text-text-muted">
             {filtered.length === players.length
-              ? `${players.length} inscritos`
+              ? pairs?`${players.length} parejas · ${players.length*2+Number(!!reserve)} personas`:`${players.length} inscritos`
               : `${filtered.length} de ${players.length}`}
           </span>
         </div>
 
+        {reserve&&<div className="mb-4 rounded-xl border border-emerald-500/40 p-4"><strong>Suplente · {reserve}</strong> · Sin partidos asignados</div>}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
-          <StatCard label="Inscritos" value={players.length} />
+          <StatCard label={pairs?'Personas inscritas':'Inscritos'} value={pairs?players.length*2+Number(!!reserve):players.length} />
           <StatCard label="Grupos" value={groups.length} />
           {categories.map(c => (
             <StatCard

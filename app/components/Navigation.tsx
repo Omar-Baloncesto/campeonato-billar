@@ -6,7 +6,7 @@ import { LayoutDashboard, CalendarDays, UserRound, UsersRound, Network, ListChec
 
 export const NAV_ITEMS = [
   { label: 'Inicio', href: '/', icon: LayoutDashboard },
-  { label: 'Parejas', href: '/parejas', icon: UsersRound },
+  { label: 'Organizar', href: '/gestion', icon: UsersRound },
   { label: 'Jugadores', href: '/jugadores', icon: UserRound },
   { label: 'Calendario', href: '/calendario', icon: CalendarDays },
   { label: 'Grupos', href: '/grupos', icon: Group },
@@ -23,7 +23,7 @@ export default function Navigation() {
       {NAV_ITEMS.map(({ label, href, icon: Icon }) => (
         <Link key={href} href={href} title={label} aria-label={label}
           aria-current={pathname === href ? 'page' : undefined}>
-          {(href === '/parejas' || href === '/configuracion') && <Icon size={17} />}
+          {(href === '/gestion' || href === '/configuracion') && <Icon size={17} />}
           {href !== '/configuracion' && label}
         </Link>
       ))}
