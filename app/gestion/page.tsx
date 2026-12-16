@@ -100,6 +100,7 @@ export default function Gestion(){
         <div className="mg-top"><h2>{meta.label}</h2>
           <button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>
         </div>
+        {section==='RESULTADOS'&&<p className="mg-hint">Para registrar una ausencia, escribe A, B o AB en W.O. según quién faltó. Borra el campo para anular el W.O.</p>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
           onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
         <div className="mg-table"><table>
@@ -122,9 +123,10 @@ export default function Gestion(){
       {draft?.row&&<form onSubmit={e=>{e.preventDefault();run(()=>save(draft));}}>
         <div className="mg-top"><h2>{meta.label}</h2><span>Fila {draft.index+1}</span></div>
         {automatic.length>0&&<p className="mg-hint">Los campos grises se calculan al guardar.</p>}
+        {section==='RESULTADOS'&&draft.row[3]&&draft.row[7]&&!draft.row[11]&&(!draft.row[4]||!draft.row[8])&&<p role="alert">Faltan entradas. Se conserva el marcador y queda pendiente el promedio individual hasta completarlas.</p>}
         <div className="mg-fields">{titles.map((title,i)=><label key={i}>
           {column(i)===title?'Columna '+title:column(i)+' · '+title}
-          <input readOnly={automatic.includes(i)} disabled={busy} value={draft.row?.[i]||''} maxLength={3000} onChange={e=>{
+          <input readOnly={automatic.includes(i)||(draft.index<rows.length&&['RESULTADOS','Eliminación Simple'].includes(section)&&[0,1,2,6].includes(i))} placeholder={section==='RESULTADOS'&&i===11?'Ausente A, B o AB':''} disabled={busy} value={draft.row?.[i]||''} maxLength={3000} onChange={e=>{
             const row=[...draft.row!];row[i]=e.target.value;setDraft({...draft,row});
           }}/>
         </label>)}</div>

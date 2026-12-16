@@ -77,8 +77,8 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
       }
       r[11]=roster.find(p=>p[1]===r[2])?.[4]||'';
       r[12]=roster.find(p=>p[1]===r[6])?.[4]||'';
-      const gap=+r[4]*(+r[12]||1)- +r[8]*(+r[11]||1)||+r[4]*+r[7]- +r[8]*+r[3];
-      r[10]=!r[2]||!r[6]?'':r[6]==='BYE'?r[2]:r[2]==='BYE'?r[6]:
+      const gap=(+r[11]&&+r[12]?+r[4]*+r[12]- +r[8]*+r[11]:+r[4]- +r[8])||+r[4]*+r[7]- +r[8]*+r[3];
+      r[10]=!r[2]||!r[6]||(!real(r[2])&&!real(r[6]))?'':r[6]==='BYE'?r[2]:r[2]==='BYE'?r[6]:
         !has(r,4,8)?'':gap>=0?r[2]:r[6];
     });
     previous=matches;
@@ -104,7 +104,7 @@ export function knockout(book:Book,edited?:string[],before?:string[]){
   ranked.forEach((p,i)=>{
     const r=ranking[i+2]??=[];
     r.splice(0,9,String(i+1),p.name,p.category,p.label,pct(p.performance),fmt(p.avg),String(p.played),String(p.car),String(p.entries));
-    if(p.seed>=2)ranking[p.seed].splice(16,10,p.category,p.label,...[p.performance,p.avg,p.played,p.car,p.entries,p.order,p.round,p.wins].map(String));
+    if(p.seed>=2)ranking[p.seed].splice(16,10,p.category,p.label,...[p.performance,p.avg,p.played,p.car,p.entries,p.order,p.round,p.wins].map(n=>String(+n.toPrecision(10)).replace('.',',')));
   });
   if(ranking[1]) ranking[1][27]=final||'';
 }
@@ -135,16 +135,27 @@ export function apply(book:Book,edit:Edit){
     }
   }
   if(s==='RESULTADOS'&&i>0){
+    if(!r.length)throw Error('Para anular el marcador, borra las carambolas y entradas de ambos jugadores.');
     if(r.length){
+      const wo=(r[11]||'').toUpperCase().replace(/[.\s]/g,'');
+      if(['A','B','AB','BA'].includes(wo)){
+        r[3]=wo==='B'?'1':'0';r[7]=wo==='A'?'1':'0';r[4]=r[8]='0';r[11]='SI';
+      }else if(wo==='SI'&&before[11]==='SI'){
+        for(const j of [3,4,7,8,11])r[j]=before[j];
+      }else if(wo)throw Error('En W.O. indica si faltó A, B o ambos (AB).');
+      else if(before[11]==='SI'&&[3,4,7,8].every(j=>r[j]===before[j]))r[3]=r[4]=r[7]=r[8]='';
+      if(before.length&&[0,1,2,6].some(j=>before[j]!==r[j]))throw Error('Cambia los participantes desde Programación de grupos.');
+      if(!wo&&[4,8].some(j=>r[j]&&+r[j]===0))throw Error('Las entradas deben ser positivas salvo en W.O.');
       numbers(r,[0,1,3,4,7,8,12,13]);
       if(!has(r,0,1,2,6,12,13)||r[2]===r[6]||!+r[12]||!+r[13])throw Error('Revisa los jugadores, el partido y las dos metas.');
-      if([3,4,7,8].some(c=>r[c])&&!has(r,3,4,7,8))throw Error('Completa carambolas y entradas de ambos jugadores.');
+      if([3,4,7,8].some(c=>r[c])&&!has(r,3,7))throw Error('Indica las carambolas de ambos jugadores. El promedio requiere las entradas.');
     }
     groups(book);
   }
   if(s==='Eliminación Simple'&&numeric(before.length?before:r)){
     if(!r.length)throw Error('Para anular un resultado, vacía carambolas y entradas de los dos jugadores.');
     numbers(r,[0,1,3,4,7,8]);
+    if(before.length&&[0,1,2,6].some(j=>before[j]!==r[j]))throw Error('El cuadro determina los participantes y la ronda.');
     if([3,4,7,8].some(c=>r[c])&&(!has(r,3,4,7,8)||!real(r[2])||!real(r[6])))throw Error('Comprueba los participantes, carambolas y entradas.');
     if(!+r[0]||!+r[1])throw Error('Falta el número de ronda o de partido.');
     knockout(book,r,before);
