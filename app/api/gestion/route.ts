@@ -83,8 +83,11 @@ export async function PATCH(req:NextRequest){
     const {action,id,revision}=input.edit;
     const expected=state.active[state.category]||null;
     if(input.expected!==expected)throw Error('version_conflict');
-    if(['archive','restore','trash','undo'].includes(action)){
-      if(action==='archive'?!state.id:!state.archives.some(a=>a.id===id&&a.category===state.category&&a.revision===revision&&a.trash===(action==='undo')))throw Error('version_conflict');
+    if(['archive','restore','trash','trashPublished','undo'].includes(action)){
+      const valid=action==='archive'?!!state.id
+        :action==='trashPublished'?!!state.id&&state.id===id&&state.revision===revision
+        :state.archives.some(a=>a.id===id&&a.category===state.category&&a.revision===revision&&a.trash===(action==='undo'));
+      if(!valid)throw Error('version_conflict');
       if(!input.preview){
         await rpc('cambiar',{c:state.category,esperado:expected,accion:action,destino:id,version_destino:revision});
         revalidatePath('/','layout');

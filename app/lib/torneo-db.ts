@@ -10,7 +10,7 @@ export const sport = 'billar';
 export const connected = Boolean(process.env.TORNEO_SUPABASE_URL);
 export type Section = {name:string; version:number; rows:string[][]};
 export type Book = Record<string,string[][]>;
-export type State = {title:string|null;id:string|null;category:Category;revision:number;sections:Section[];archives:Archive[];active:Partial<Record<Category,string>>};
+export type State = {title:string|null;id:string|null;category:Category;revision:number;sections:Section[];published:Archive[];archives:Archive[];active:Partial<Record<Category,string>>};
 
 export async function rpc<T>(name:string, args:Record<string,unknown>):Promise<T> {
   if(process.env.TORNEO_DB_PASSWORD || process.env.TORNEO_POOLER_HOST) return queryTorneo<T>(name,args);

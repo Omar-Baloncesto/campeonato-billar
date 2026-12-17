@@ -15,10 +15,10 @@ import './centro.css';
 
 const pool=String(sport)==='billar';
 const id=(m:Match)=>m.stage+m.index;
-type Props={draft:DraftState;book:Book;category:Category;empty:boolean;archive:()=>void;history:()=>void;send:Send;planilla?:(id:string)=>void};
-export default function Centro({draft,book,category,empty,archive,history,send,planilla}:Props){
+type Props={openPublished:boolean;draft:DraftState;book:Book;category:Category;empty:boolean;archive:()=>void;history:()=>void;send:Send;planilla?:(id:string)=>void};
+export default function Centro({openPublished,draft,book,category,empty,archive,history,send,planilla}:Props){
   const [store]=useState(()=>draftStore(category,draft));
-  const [create,toggle]=useState(!!store.data);
+  const [create,toggle]=useState(!openPublished&&!!store.data);
   const [generation,restart]=useState(0);
   const [goalsOpen,editGoals]=useState(false);
   const [dates,editDates]=useState(false);

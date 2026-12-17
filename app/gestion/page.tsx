@@ -8,6 +8,7 @@ import './gestion.css';
 import {categories,type Category,type Archive,type DraftState} from '../lib/competencia';
 import {lastCategory,remember,pendingDraft,settleDraft} from './borrador';
 import Centro from './Centro';
+import Guardados from './Guardados';
 
 async function call(method='GET',body?:object,category?:Category) {
   if(method==='GET'){
@@ -39,6 +40,7 @@ function calculated(section:string,index:number,row:string[]){
 export default function Gestion(){
   const router=useRouter();
   const [history,showHistory]=useState(false);
+  const [openPublished,setOpenPublished]=useState(false);
   const [advanced,advancedMode]=useState(false);
 
   const [state,setState]=useState<(State&{draft:DraftState})|null>(null);
@@ -60,29 +62,31 @@ export default function Gestion(){
     try{await action();}catch(e){setError(message(e));}finally{setBusy(false);}
   }
   const context={category:state?.category,expected:state?.active[state.category]||null};
-  async function load(c:Category,archived=false){
+  async function load(c:Category,archived=false,published=false){
     const next=await call('GET',undefined,c);
-    setState(next);showHistory(archived);advancedMode(false);setSearch('');setPage(0);
+    setState(next);showHistory(archived);setOpenPublished(published);advancedMode(false);setSearch('');setPage(0);
     if(!archived)remember(c);
     if(!archived&&next.id)document.cookie='categoria='+c+'; Path=/; SameSite=Lax; Max-Age=31536000';
     if(!archived)router.refresh();
   }
-  function manage(action:'archive'|'restore'|'trash'|'undo',a?:Archive){
+  function manage(action:'archive'|'restore'|'trash'|'trashPublished'|'undo',a?:Archive){
     if(!state)return;
     const category=a?.category||state.category;
     const title=a?.title||state.title;
     const message={
       archive:'¿Guardar «'+title+'» y preparar un nuevo campeonato en '+categories[category]+'?',
       restore:'¿Abrir «'+title+'» en '+categories[category]+'? Se guardará el torneo que esté activo en esta categoría.',
-      trash:'¿Borrar «'+title+'» del historial? Podrás recuperarlo desde la papelera.',
+      trash:'¿Mover «'+title+'» de '+categories[category]+' a la papelera? Podrás recuperarlo cuando quieras.',
+      trashPublished:'¿Retirar «'+title+'» de la vista pública de '+categories[category]+' y moverlo a la papelera? Podrás recuperarlo con todos sus resultados.',
       undo:'¿Devolver «'+title+'» al historial?'
     }[action];
     if(!confirm(message))return;
     run(async()=>{
-      const keep=action==='trash'||action==='undo';
+      const keep=action==='trash'||action==='trashPublished'||action==='undo';
       await call('PATCH',{category,expected:state.active[category]||null,edit:{action,id:a?.id,revision:a?.revision},versions:{}});
-      await load(keep?state.category:category,keep);
-      setInfo('«'+title+'» '+({archive:'guardado en el historial.',restore:'publicado.',trash:'en la papelera.',undo:'recuperado.'})[action]);
+      await load(keep?state.category:category,keep,action==='restore');
+      if(action==='trashPublished')router.refresh();
+      setInfo('«'+title+'» '+({archive:'guardado en el historial.',restore:'publicado.',trash:'en la papelera.',trashPublished:'retirado de la vista pública y enviado a la papelera.',undo:'recuperado.'})[action]);
       window.scrollTo(0,0);
     });
   }
@@ -123,13 +127,13 @@ export default function Gestion(){
       {state&&<div className="mg-actions">
         <button disabled={busy||!state.id||history} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call('GET',undefined,state.category));setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
-        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
+        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);setOpenPublished(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
     {state&&<nav aria-label="Categorías y torneos" className="mg-categories">
       {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={busy} aria-pressed={!history&&c===state.category}
         onClick={()=>run(()=>load(c))}>{categories[c]}<span>{state.draft.filled.includes(c)||pendingDraft(c)?(state.active[c]?'Publicado y borrador':'Borrador'):state.active[c]?'Publicado':'+ Crear'}</span></button>)}
-      <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>Torneos guardados<span>Historial y papelera</span></button>
+      <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>Torneos guardados<span>{state.published.length+state.archives.filter(a=>!a.trash).length} en total · Papelera</span></button>
     </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
     {info&&<p role="status">{info}</p>}
@@ -140,16 +144,8 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:history?<div className="org"><section className="org-card"><h2>Torneos guardados</h2>
-      {!state.archives.some(a=>!a.trash)&&<p>Usa «Guardar y crear otro» en el campeonato que quieras conservar aquí.</p>}
-      {state.archives.filter(a=>!a.trash).map(a=><div className="mg-top org-line" key={a.id}>
-        <div><b>{a.title}</b><div>{categories[a.category]} · {new Date(a.date).toLocaleString('es-CO')}</div></div>
-        <div className="mg-actions"><button disabled={busy} className="mg-delete" onClick={()=>manage('trash',a)}>Borrar</button>
-        <button className="mg-main" disabled={busy} onClick={()=>manage('restore',a)}>Abrir y publicar</button></div></div>)}
-      </section><details className="org-card"><summary>Papelera · {state.archives.filter(a=>a.trash).length}</summary>
-        {state.archives.filter(a=>a.trash).map(a=><div className="mg-top org-line" key={a.id}>
-          <b>{a.title} · {categories[a.category]}</b><button disabled={busy} onClick={()=>manage('undo',a)}>Recuperar</button></div>)}
-      </details></div>:!advanced?<Centro draft={state.draft} key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
+    </form>:history?<Guardados published={state.published} archives={state.archives} busy={busy} manage={manage}
+      open={category=>run(()=>load(category,false,true))}/>:!advanced?<Centro openPublished={openPublished} draft={state.draft} key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
       archive={()=>manage('archive')} history={()=>run(()=>load(state.category,true))}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
 
