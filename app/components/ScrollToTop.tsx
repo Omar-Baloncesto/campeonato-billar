@@ -20,8 +20,8 @@ export default function ScrollToTop() {
       onClick={scrollToTop}
       aria-label="Volver arriba"
       className={`
-        fixed bottom-6 right-6 z-40
-        w-11 h-11 rounded-full
+        fixed bottom-2 right-1 sm:bottom-6 sm:right-6 z-40
+        w-9 h-9 sm:w-11 sm:h-11 rounded-full
         bg-emerald-500/90 backdrop-blur shadow-lg shadow-emerald-500/20
         flex items-center justify-center
         transition-all duration-300 cursor-pointer

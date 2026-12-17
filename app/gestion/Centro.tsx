@@ -11,6 +11,9 @@ import Dias from './Dias';
 import {settings} from '../lib/reprogramar';
 import {draftStore} from './borrador';
 import Nuevo,{type Send} from './Nuevo';
+import {CalendarDays, Clock3, Layers, ListFilter, Trophy} from 'lucide-react';
+import {phaseOf,stageStyle} from '../lib/stageColors';
+import {shortRoundName} from '../lib/rounds';
 import './centro.css';
 
 const pool=String(sport)==='billar';
@@ -36,7 +39,12 @@ export default function Centro({openPublished,draft,book,category,empty,archive,
   const repeated=edit?.stage==='Grupos'&&edit.absent&&!selected?.automatic
     ?[...excluded(book,edit)].filter(name=>!out.has(name)):[];
   const locked=all.some(m=>m.stage==='Eliminación'&&m.done);
-  const visible=all.filter(m=>(!stage||stage===m.stage)&&(!status||(status==='played'?m.done:!m.done&&!m.blocked))&&
+  const phases=['Grupos','Eliminación'].map(label=>{
+    const names=[...new Set(all.filter(m=>m.stage===label).map(m=>phaseOf(m.label)))];
+    if(label==='Grupos')names.sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+    return {label,names};
+  }).filter(p=>p.names.length);
+  const visible=all.filter(m=>(!stage||stage===m.stage||stage===phaseOf(m.label))&&(!status||(status==='played'?m.done:!m.done&&!m.blocked))&&
     norm([m.home,m.away,m.label,m.date,m.stage].join(' ')).includes(norm(q)));
   const order=(m:Match)=>m.done?2:m.blocked?1:0;
   visible.sort((a,b)=>order(a)-order(b)||(a.done?0:(toISO(a.date)+time24(a.time)).localeCompare(toISO(b.date)+time24(b.time))));
@@ -92,29 +100,49 @@ export default function Centro({openPublished,draft,book,category,empty,archive,
     {locked&&<p className="mg-hint">El cuadro de eliminación ya se jugó total o parcialmente. Corregir grupos actualiza sus estadísticas y conserva todos los cruces de eliminación.</p>}
     {error&&!edit&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <div className="org-board">
-      <div className="org-card">
-        <div className="mg-top"><h2>Partidos</h2><span>{visible.length} visibles</span></div>
+      <div className="org-card org-matches">
+        <div className="mg-top"><h2><ListFilter size={19} aria-hidden/> Partidos</h2><span aria-live="polite">{visible.length} de {all.length} visibles</span></div>
         <div className="org-grid">
           <input type="search" aria-label="Buscar partido" placeholder="Nombre, fecha o partido" value={q} onChange={e=>search(e.target.value)}/>
-          <select aria-label="Fase" value={stage} onChange={e=>select(e.target.value)}><option value="">Todas las fases</option>{[...new Set(all.map(m=>m.stage))].map(v=><option key={v}>{v}</option>)}</select>
+          <select aria-label="Fase" value={stage} onChange={e=>select(e.target.value)}><option value="">Todas las fases</option>{phases.map(p=><option key={p.label}>{p.label}</option>)}
+            {phases.map(p=><optgroup key={p.label} label={p.label}>{p.names.map(name=><option key={name}>{name}</option>)}</optgroup>)}</select>
           <select aria-label="Estado del partido" value={status} onChange={e=>filter(e.target.value)}><option value="">Todos los partidos</option><option value="pending">Por jugar</option><option value="played">Jugados</option></select>
         </div>
+        <div className="org-shortcuts">
+          {phases.map(({label,names})=><div key={label} role="group" aria-label={label}>
+            <span>{label==='Grupos'?<Layers size={15} aria-hidden/>:<Trophy size={15} aria-hidden/>}{label}</span>
+            {names.map(name=><button key={name} style={stageStyle(name)} className="phase"
+              aria-pressed={stage===name} aria-label={name} title={name}
+              onClick={()=>select(stage===name?'':name)}>
+              {label==='Grupos'?name.replace('Grupo ',''):shortRoundName(name)}
+            </button>)}
+          </div>)}
+        </div>
         {!visible.length&&<button onClick={reset}>Sin coincidencias · Ver todos</button>}
-        {visible.map(m=><div key={id(m)} className="org-game">
-          <div><span>{m.label} · {m.date||'Sin fecha'} {m.time} {m.absent&&' · '+(m.absent.startsWith('R')?'Retiro':'W.O.')}</span>
-            {[m.home,m.away].map((v,i)=><div key={i} className="org-side"><strong>{v||'Por definir'}</strong><b>{m.absent?(m.absent.includes(i?'B':'A')?'Ausente':'Ganó por W.O.'):m.done?m.scores[i]:'–'}</b></div>)}
+        {visible.map(m=><div key={id(m)} className="org-game phase phase-card" style={stageStyle(m.label)}>
+          <div className="org-game-meta">
+            <span className="phase-tag">{m.stage==='Grupos'?<Layers size={14} aria-hidden/>:<Trophy size={14} aria-hidden/>}{phaseOf(m.label)}</span>
+            <span>Partido {m.label.split(' · ')[1]}</span>
+            {m.absent&&<span className="org-absence">{m.absent.startsWith('R')?'Retiro':m.absent==='AB'?'Doble W.O.':'W.O.'}</span>}
+            <span className="org-kickoff"><CalendarDays size={14} aria-hidden/>{m.date||'Sin fecha'}{m.time&&<><Clock3 size={14} aria-hidden/>{m.time}</>}</span>
+          </div>
+          <div className="org-players">
+            {[m.home,m.away].map((v,i)=><div key={i} className="org-side">
+              <strong>{v||'Por definir'}</strong>
+              <b className={m.absent?'org-outcome':''}>{m.absent?(m.absent.includes(i?'B':'A')?'Ausente':'Ganó por W.O.'):m.done?m.scores[i]:'–'}</b>
+            </div>)}
           </div>
           <button onClick={()=>open(m)}>{m.automatic?'Ver W.O.':m.done?'Editar':m.blocked?'Programar':'Registrar'}</button>
         </div>)}
       </div>
       <div className="org-card org-rank"><small>{!ranking&&book.RankingFinal[2]?.[1]?'Eliminación':'Ranking de grupos'}</small><h2>Clasificación</h2>
         {book.RankingFinal[2]?.[1]&&<button onClick={()=>view(!ranking)}>{ranking?'Ver eliminación':'Ver grupos'}</button>}
-        {(ranking?book.RankingGrupos.slice(2).filter(r=>r[1]).map(r=>[r[1],r[12]||r[5]+' pts · '+(r[10]||'—')+(r[14]?' · '+r[14]:'')]):podium(book)).map(([name,value],i)=><div className="org-side org-line" key={i}><div>{i+1}. {name}</div><span>{value}</span></div>)}
+        {(ranking?book.RankingGrupos.slice(2).filter(r=>r[1]).map(r=>[r[1],r[12]||r[5]+' pts · '+(r[10]||'—')+(r[14]?' · '+r[14]:'')]):podium(book)).map(([name,value],i)=><div className="org-side org-line" key={i}><div className="org-place"><b>{i+1}</b>{name}</div><span>{value}</span></div>)}
       </div>
     </div>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
       {selected&&edit&&<form onSubmit={e=>{e.preventDefault();save();}}>
-        <div className="mg-top"><h2>{selected.label}</h2><button type="button" disabled={busy} onClick={close}>Cerrar</button></div>
+        <div className="mg-top"><h2 className="phase phase-tag" style={stageStyle(selected.label)}>{selected.label}</h2><button type="button" disabled={busy} onClick={close}>Cerrar</button></div>
         <fieldset disabled={busy}>
           <div className="org-grid"><label>{!pool&&!selected.key?'Fecha de la fase':'Fecha'}<input type="date" value={edit.date} onChange={e=>set({...edit,date:e.target.value})}/></label>
             <label>Hora<input type="time" value={edit.time} onChange={e=>set({...edit,time:e.target.value})}/></label></div>

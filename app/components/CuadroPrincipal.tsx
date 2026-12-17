@@ -1,4 +1,5 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import type { GroupData } from '../data/types';
 
@@ -36,43 +37,36 @@ function PlayerRow({
       {/* Player name */}
       <div className="flex-1 min-w-0">
         <div
-          className={`text-sm font-bold truncate uppercase tracking-wide ${
+          className={`text-sm font-semibold phase-team ${
             isQualified ? 'text-text-primary' : 'text-text-muted'
           }`}
         >
-          {name.split(' ').slice(-1)[0]}
-        </div>
-        <div className="text-[10px] text-text-muted truncate">
-          {name.split(' ').slice(0, -1).join(' ')}
+          {name}
         </div>
       </div>
     </div>
   );
 }
 
-function GroupCard({ group, index }: { group: GroupData; index: number }) {
+function GroupCard({ group, index, pairs }: { group: GroupData; index: number; pairs: boolean }) {
   const letter = GROUP_LETTERS[index] || String(group.number);
 
   return (
-    <div className="rounded-xl overflow-hidden border border-white/10 hover:border-emerald-500/30 transition-colors">
+    <div className="phase phase-card rounded-xl overflow-hidden" style={stageStyle(group.number)}>
       {/* Group header */}
       <div
         className="px-4 py-2.5 flex items-center gap-3"
-        style={{
-          background:
-            'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(16,185,129,0.05))',
-          borderBottom: '2px solid rgba(16,185,129,0.3)',
-        }}
+        style={{borderBottom:'1px solid var(--phase-line)'}}
       >
-        <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-          <span className="text-lg font-black text-emerald-400">{letter}</span>
+        <div className="phase-tag w-8 h-8">
+          <span className="text-lg font-black phase-title">{letter}</span>
         </div>
         <div>
           <span className="text-xs font-bold text-text-primary tracking-wider uppercase">
             Grupo {group.number}
           </span>
           <span className="text-[10px] text-text-muted ml-2">
-            {group.standings.length} jugadores
+            {group.standings.length} {pairs?'parejas':'jugadores'}
           </span>
         </div>
       </div>
@@ -98,7 +92,7 @@ function GroupCard({ group, index }: { group: GroupData; index: number }) {
   );
 }
 
-export default function CuadroPrincipal({ groups }: { groups: GroupData[] }) {
+export default function CuadroPrincipal({ groups, pairs }: { groups: GroupData[]; pairs: boolean }) {
   return (
     <div>
       <div className="text-center mb-6">
@@ -106,13 +100,13 @@ export default function CuadroPrincipal({ groups }: { groups: GroupData[] }) {
           Cuadro Principal
         </h3>
         <p className="text-[11px] text-text-muted mt-1">
-          {groups.length} grupos · {groups.reduce((sum, g) => sum + g.standings.length, 0)} jugadores
+          {groups.length} grupos · {groups.reduce((sum, g) => sum + g.standings.length, 0)} {pairs?'parejas':'jugadores'}
         </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 stagger-children">
         {groups.map((group, i) => (
-          <GroupCard key={group.number} group={group} index={i} />
+          <GroupCard key={group.number} group={group} index={i} pairs={pairs} />
         ))}
       </div>
     </div>

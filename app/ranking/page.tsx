@@ -1,3 +1,4 @@
+import { connected, current } from '../lib/torneo-db';
 import { fetchRankingFinal, fetchRankingGroups, fetchEliminationMatches, fetchPlayers } from '../lib/sheets';
 import RankingClient from './RankingClient';
 
@@ -6,11 +7,12 @@ import RankingClient from './RankingClient';
 export const revalidate = 15;
 
 export default async function RankingPage() {
-  const [rankingFinal, rankingGroups, elimination, players] = await Promise.all([
+  const [rankingFinal, rankingGroups, elimination, players, tournament] = await Promise.all([
     fetchRankingFinal().catch(() => []),
     fetchRankingGroups().catch(() => []),
     fetchEliminationMatches().catch(() => []),
     fetchPlayers().catch(() => []),
+    connected ? current().catch(() => null) : null,
   ]);
 
   // El nombre de cada ronda sale del cuadro real, no de una lista fija.
@@ -23,6 +25,7 @@ export default async function RankingPage() {
       rankingGroups={rankingGroups}
       roundNames={roundNames}
       players={players}
+      pairs={tournament?.mode === 'Parejas'}
     />
   );
 }

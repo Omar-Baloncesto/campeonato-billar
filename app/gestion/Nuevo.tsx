@@ -1,4 +1,5 @@
 'use client';
+import {stageStyle} from '../lib/stageColors';
 import {useRef,useState,useLayoutEffect,useEffect,useSyncExternalStore} from 'react';
 import type {Book} from '../lib/gestion-model';
 import {type Setup,type Match,type Entry,type Category,pairLevels,categories,norm,toISO,modeOf,nameOf,unique,validate} from '../lib/competencia';
@@ -286,7 +287,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       {pair?<PairHeading setup={s} matchCount={preview.length}/>:<><h2>{s.title} · Vista previa</h2>
       <p>{s.teams.length} {unit} · {s.groupCount} grupos · {preview.length} partidos en total. El campeonato actual sigue publicado hasta que confirmes.</p></>}
       {s.reserve&&<b>Suplente · {s.reserve}</b>}
-      {pair?<PairGroups teams={s.teams} buckets={bucketsFor(s)}/>: <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} className="org-box"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>)}</div>)}</div>}
+      {pair?<PairGroups teams={s.teams} buckets={bucketsFor(s)}/>: <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} style={stageStyle(i+1)} className="org-box phase phase-card"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>)}</div>)}</div>}
       <div className="mg-actions"><button disabled={busy} onClick={()=>{editDates(true);up();}}>Editar días de juego</button>
         <button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button>
         <button disabled={busy} onClick={()=>move(3)}>Ajustar grupos</button>
@@ -299,7 +300,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
       <div className="org-preview">{preview.map(m=>{
         const key=m.stage+m.index,when=s.overrides?.[key]||{date:toISO(m.date),time:m.time};
         const update=(p:Partial<typeof when>)=>change({overrides:{...s.overrides,[key]:{...when,...p}}});
-        return <div key={key} className={pair?`org-calendar ${pairStyles.calendar}`:"org-calendar"}>
+        return <div key={key} style={stageStyle(m.label)} className={`phase phase-card org-calendar ${pair?pairStyles.calendar:""}`}>
           {pair?<PairMatch match={m}/>: <div><strong>{m.label}</strong><div>{m.home||'Por definir'} vs. {m.away||'Por definir'}</div></div>}
           <label>Fecha<input type="date" value={when.date} onChange={e=>update({date:e.target.value})}/></label>
           <label>Hora<input type="time" value={when.time} onChange={e=>update({time:e.target.value})}/></label>

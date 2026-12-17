@@ -583,3 +583,22 @@ test('Parejas · conserva metas de borradores antiguos y rechaza categorías o m
   assert.throws(()=>start(b,s,'nueva'));
   assert.deepEqual(b,old);
 });
+
+
+test('cada grupo y ronda mantiene el mismo color en los filtros y en las partidas',()=>{
+  const {stageColor,phaseOf}=require('../app/lib/stageColors.ts');
+  const {roundNameFor,shortRoundName}=require('../app/lib/rounds.ts');
+  const colors=new Set();
+  for(let i=1;i<=32;i++){
+    assert.equal(stageColor('Grupo '+i+' · 1'),stageColor(i));
+    colors.add(stageColor(i));
+  }
+  for(const [i,count] of [64,32,16,8,4,2,1].entries()){
+    const label=roundNameFor(count,i+1);
+    assert.equal(phaseOf(label+' · 2'),label);
+    assert.equal(stageColor(label+' · 2'),stageColor(shortRoundName(label)));
+    assert.equal(stageColor(label.toLowerCase()),stageColor(label));
+    colors.add(stageColor(label));
+  }
+  assert.equal(colors.size,39);
+});

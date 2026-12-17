@@ -1,4 +1,5 @@
 'use client';
+import {stageStyle} from '../lib/stageColors';
 import {PairGroups} from './Parejas';
 import {useState} from 'react';
 import {nameOf,norm,type Setup} from '../lib/competencia';
@@ -53,7 +54,7 @@ export default function Grupos({setup:s,busy,change,back,preview}:Props){
         <button disabled={busy} onClick={()=>{if(confirm('¿Dejar a todos sin grupo para asignarlos uno a uno?')){filter('');change({assignment:ids.map(()=>0)});}}}>Asignar desde cero</button>
       </div>
     </>}
-    {manual&&s.mode==='Parejas'?<PairGroups teams={s.teams} buckets={buckets} manual/>: <div className="org-buckets" aria-live="polite">{buckets.map((g,i)=><div key={i} className={'org-box'+(g.length<2?' missing':'')}>
+    {manual&&s.mode==='Parejas'?<PairGroups teams={s.teams} buckets={buckets} manual/>: <div className="org-buckets" aria-live="polite">{buckets.map((g,i)=><div key={i} style={stageStyle(i+1)} className={'org-box phase phase-card'+(g.length<2?' missing':'')}>
       <div className="mg-top"><strong>Grupo {i+1}</strong><b>{g.length} {unit}</b></div>
       {manual?g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>):<span>{g.length*(g.length-1)/2} partidos</span>}
       {g.length<2&&<span>Faltan {2-g.length}</span>}
@@ -67,7 +68,7 @@ export default function Grupos({setup:s,busy,change,back,preview}:Props){
         return <div className="org-assignment" key={i}>
           <strong>{i+1}. {name}</strong>
           <div className="org-group-options" role="radiogroup" aria-label={'Grupo de '+name}>
-            {options.map(group=><label key={group}>
+            {options.map(group=><label key={group} className="phase" style={stageStyle(group)}>
               <input type="radio" name={'grupo-'+i} value={group} checked={ids[i]===group}
                 aria-label={group?'Grupo '+group:'Sin grupo'} disabled={busy} onChange={()=>{
                   const assignment=[...ids];assignment[i]=group;change({assignment});

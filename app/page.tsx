@@ -1,3 +1,4 @@
+import { stageStyle } from './lib/stageColors';
 import Link from 'next/link';
 import {connected,current as currentTournament} from './lib/torneo-db';
 import { fetchConfig, fetchPlayers, fetchResults, fetchEliminationMatches, fetchGroups } from './lib/sheets';
@@ -123,7 +124,7 @@ export default async function Dashboard() {
 
       {champion && finalMatch && (
         <div className="two-col">
-          <section className="panel final">
+          <section className="panel final phase phase-card" style={stageStyle("Final")}>
             <div className="section-title">
               <h2><Trophy size={20} />Gran final</h2>
               <Link href="/eliminacion">Ver cuadro <ArrowRight size={15} /></Link>

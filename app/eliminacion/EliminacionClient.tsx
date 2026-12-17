@@ -1,4 +1,5 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import { useState, useMemo } from 'react';
 import FilterPills from '../components/FilterPills';
@@ -28,7 +29,7 @@ function PlayerSlot({
 }) {
   return (
     <div
-      className={`flex items-center gap-2 px-3 py-2.5 rounded-lg ${
+      className={`phase-score flex items-center gap-2 px-3 py-2.5 rounded-lg ${
         isWinner
           ? 'bg-emerald-500/8 border border-emerald-500/20'
           : 'bg-white/[0.02] border border-white/5'
@@ -36,7 +37,7 @@ function PlayerSlot({
     >
       <div className="flex-1 min-w-0">
         <div
-          className={`text-xs truncate ${
+          className={`text-xs phase-team ${
             name.trim() === ''
               ? 'text-text-muted/40 italic font-normal'
               : isWinner
@@ -85,9 +86,9 @@ function MatchBox({ match, showPct }: { match: EliminationMatch; showPct: boolea
       (winnerB && match.carambolasB < match.carambolasA));
 
   return (
-    <div className={`glass-card rounded-xl p-3.5 glow-hover ${pending ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between mb-2.5 gap-2">
-        <span className="text-[10px] text-text-muted tracking-wider uppercase">
+    <div className="glass-card phase phase-card rounded-xl p-3.5 glow-hover" style={stageStyle(match.roundName)}>
+      <div className="flex flex-wrap items-center justify-between mb-2.5 gap-2">
+        <span className="phase-tag">
           Partido {match.match}
         </span>
         <div className="flex gap-2 text-[9px] text-text-muted/80 font-medium">
@@ -270,7 +271,7 @@ export default function EliminacionClient({
 
   const roundItems = [
     { key: 'all', label: 'Todas' },
-    ...rounds.map(r => ({ key: String(r), label: shortRoundName(roundNames[r] || `Ronda ${r}`) })),
+    ...rounds.map(r => ({ key: String(r), phase: roundNames[r], label: shortRoundName(roundNames[r] || `Ronda ${r}`) })),
   ];
 
   if (matches.length === 0) {
@@ -342,8 +343,8 @@ export default function EliminacionClient({
 
               return (
                 <div key={round} className="mb-8">
-                  <div className="flex items-center gap-3 mb-4 flex-wrap">
-                    <h3 className="text-sm font-bold tracking-wider text-emerald-400 uppercase">
+                  <div style={stageStyle(roundNames[round])} className="phase phase-heading phase-card flex items-center gap-3 mb-4 flex-wrap">
+                    <h3 className="phase-title font-bold uppercase">
                       {roundNames[round]}
                     </h3>
                     <span className="text-[11px] text-text-muted">

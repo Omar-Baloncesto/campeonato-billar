@@ -1,4 +1,5 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import { useState } from 'react';
 import { getCityColor } from '../lib/constants';
@@ -20,7 +21,7 @@ export default function JugadoresClient({ players,pairs,reserve }: { players: Pl
 
   const groupItems = [
     { key: 'all', label: 'Todos' },
-    ...groups.map(g => ({ key: String(g), label: `Grupo ${g}` })),
+    ...groups.map(g => ({ key: String(g), label: `Grupo ${g}`, phase: g })),
   ];
 
   const cityItems = [
@@ -127,19 +128,14 @@ export default function JugadoresClient({ players,pairs,reserve }: { players: Pl
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 stagger-children">
             {filtered.map((player) => (
-              <div key={`${player.id}-${player.name}`} className="glass-card rounded-xl p-4 glow-hover flex items-center gap-3">
+              <div key={`${player.id}-${player.name}`} style={stageStyle(player.group)} className="glass-card phase phase-card rounded-xl p-4 glow-hover flex items-center gap-3">
                 <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-                  style={{
-                    background: getCityColor(player.city) + '20',
-                    color: getCityColor(player.city),
-                    border: `1px solid ${getCityColor(player.city)}40`,
-                  }}
+                  className="phase-id w-10 h-10 shrink-0"
                 >
                   {player.id}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold text-text-primary truncate">
+                  <div className="text-sm font-bold text-text-primary phase-team">
                     {player.name}
                     {!player.active && (
                       <span className="ml-2 text-[9px] uppercase tracking-wider text-text-muted/70 font-normal">
@@ -148,13 +144,13 @@ export default function JugadoresClient({ players,pairs,reserve }: { players: Pl
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <span className="text-[11px] text-emerald-400 font-medium">Grupo {player.group}</span>
+                    <span className="text-[11px] phase-title font-bold">Grupo {player.group}</span>
                     <span className="text-text-muted/60">·</span>
                     <span className="text-[11px] text-text-muted">{player.category}</span>
                     <span className="text-text-muted/60">·</span>
                     <span className="text-[11px] text-text-muted truncate">{player.city || EMPTY}</span>
                   </div>
-                  <div className="text-[10px] text-text-muted/60 mt-0.5">
+                  <div className="text-[11px] text-text-muted mt-0.5">
                     objetivo {player.target ?? EMPTY} carambolas
                   </div>
                 </div>

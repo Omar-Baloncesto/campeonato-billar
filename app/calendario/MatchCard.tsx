@@ -1,4 +1,5 @@
 'use client';
+import { stageColor, stageStyle } from '../lib/stageColors';
 
 import type { CalendarMatch } from '../lib/calendar';
 import { etiqueta, estaJugado } from '../lib/calendar';
@@ -9,18 +10,8 @@ import { fmtInt, fmtAvg, fmtPct, fmtTime, EMPTY } from '../lib/format';
  *  cuadro: cambia el color y la etiqueta, no la forma.
  * ================================================================== */
 
-const COLORES_GRUPO = [
-  '#10b981', '#f59e0b', '#3b82f6', '#a855f7', '#06b6d4',
-  '#ec4899', '#f97316', '#f43f5e', '#84cc16', '#8b5cf6', '#14b8a6',
-];
-
-/** Dorado para la eliminación: se distingue de un vistazo de los grupos. */
-const COLOR_CUADRO = '#F5B800';
-
 export function colorDe(m: CalendarMatch): string {
-  if (m.kind === 'eliminacion') return COLOR_CUADRO;
-  const g = m.group ?? 1;
-  return COLORES_GRUPO[(g - 1 + COLORES_GRUPO.length) % COLORES_GRUPO.length];
+  return stageColor(etiqueta(m));
 }
 
 const ESTADO: Record<string, { label: string; className: string }> = {
@@ -44,7 +35,6 @@ export default function MatchCard({
   const jugado = estaJugado(m);
   const clave = jugado ? m.status : m.isoDate ? 'pending' : 'unscheduled';
   const est = ESTADO[clave] || ESTADO.pending;
-  const color = colorDe(m);
   const pct = mostrarPct && m.targetA !== null && m.targetB !== null;
 
   const ganaA = m.winner !== '' && m.winner === m.playerA;
@@ -62,24 +52,21 @@ export default function MatchCard({
 
   return (
     <article
-      className={`glass-card rounded-xl overflow-hidden glow-hover ${m.porDefinir ? 'opacity-60' : ''}`}
-      style={{ borderLeft: `3px solid ${color}` }}
+      className="glass-card rounded-xl overflow-hidden glow-hover phase phase-card"
+      style={stageStyle(etiqueta(m))}
     >
       <header className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 flex-wrap">
-        <span
-          className="text-[9px] font-black tracking-wider px-1.5 py-0.5 rounded uppercase"
-          style={{ background: `${color}22`, color }}
-        >
+        <span className="phase-tag">
           {etiqueta(m)}
         </span>
-        <span className="text-[10px] text-text-muted/70 tracking-wider">Partido {m.match}</span>
+        <span className="text-[11px] text-text-muted">Partido {m.match}</span>
         {m.table !== null && (
-          <span className="text-[10px] text-text-muted/70 tracking-wider">· Mesa {m.table}</span>
+          <span className="text-[11px] text-text-muted">· Mesa {m.table}</span>
         )}
         {mostrarCuando && m.time24 && (
-          <span className="text-[10px] text-text-muted/70 tracking-wider">· {fmtTime(m.time24)}</span>
+          <span className="text-[11px] text-text-muted">· {fmtTime(m.time24)}</span>
         )}
-        <span className={`ml-auto text-[9px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${est.className}`}>
+        <span className={`ml-auto text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${est.className}`}>
           {m.status==='walkover'&&!m.winner?'Doble W.O.':est.label}
         </span>
       </header>
@@ -93,7 +80,7 @@ export default function MatchCard({
             }`}
           >
             <div className="flex-1 min-w-0">
-              <div className={`text-xs truncate ${
+              <div className={`text-xs phase-team ${
                 j.n.trim() === ''
                   ? 'text-text-muted/40 italic'
                   : j.gana ? 'text-text-primary font-bold' : 'text-text-muted font-semibold'

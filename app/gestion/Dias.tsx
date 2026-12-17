@@ -1,4 +1,5 @@
 'use client';
+import {stageStyle} from '../lib/stageColors';
 import {useState} from 'react';
 import {type Hours,type Match,toISO} from '../lib/competencia';
 import {scheduleDays} from '../lib/horarios';
@@ -71,7 +72,7 @@ export default function Dias({initial,games,close,preview,apply}:Props){
     {next&&<><h3>{changes.length} cambios de horario</h3><div className="org-preview">
       {changes.map(m=>{
         const before=prior.get(m.stage+m.index);
-        return <div key={m.stage+m.index} className="mg-top"><div><b>{m.label}</b><div>{m.home||'Por definir'} · {m.away||'Por definir'}</div></div>
+        return <div key={m.stage+m.index} className="phase phase-card mg-top" style={stageStyle(m.label)}><div><b>{m.label}</b><div>{m.home||'Por definir'} · {m.away||'Por definir'}</div></div>
           <div><del>{before?.date} {before?.time}</del> → <strong>{m.date} {m.time}</strong></div></div>;
       })}
     </div></>}

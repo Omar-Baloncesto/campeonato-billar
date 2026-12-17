@@ -22,7 +22,7 @@ export default function ResultadosClient({
 
   const groupItems = [
     { key: 'all', label: 'Todos' },
-    ...groups.map(g => ({ key: String(g), label: `Grupo ${g}` })),
+    ...groups.map(g => ({ key: String(g), label: `Grupo ${g}`, phase: g })),
   ];
 
   const statusItems = [
@@ -147,7 +147,7 @@ export default function ResultadosClient({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 stagger-children">
             {filtered.map(result => (
-              <MatchResultCard key={`${result.group}-${result.match}`} result={result} />
+              <MatchResultCard pairs={config.category === 'Parejas'} key={`${result.group}-${result.match}`} result={result} />
             ))}
           </div>
         )}

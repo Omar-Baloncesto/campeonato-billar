@@ -1,4 +1,5 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 import type { GroupData, GroupStanding } from '../data/types';
@@ -49,7 +50,7 @@ function Cell({
 /** Separador entre bloques de columnas (a favor / en contra / puntos). */
 const SEP = 'border-l border-border-light';
 
-export default function GroupStandingsTable({ group }: { group: GroupData }) {
+export default function GroupStandingsTable({ group, pairs }: { group: GroupData; pairs: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState(false);
 
@@ -99,17 +100,17 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
   // Columnas fijas al desplazar: Nº y Jugador.
   const stickyNo =
     'sticky left-0 z-20 bg-bg-card w-10 min-w-10 max-w-10 box-border';
-  const stickyName = 'sticky left-10 z-20 bg-bg-card';
+  const stickyName = 'club-name sticky left-10 z-20 bg-bg-card';
 
   return (
     <section className="glass-card rounded-xl overflow-hidden">
       {/* Cabecera del grupo */}
-      <header className="bg-bg-header px-4 py-3 border-b border-border-light flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-bold tracking-[0.12em] text-emerald-400 uppercase">
+      <header style={stageStyle(group.number)} className="phase phase-card px-4 py-3 border-b border-border-light flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-sm font-bold tracking-[0.1em] phase-title uppercase">
           Grupo {group.number}
         </h3>
         <div className="flex items-baseline gap-3 text-[11px] text-text-muted tabular-nums">
-          <span>{rows.length} jugadores</span>
+          <span>{rows.length} {pairs?'parejas':'jugadores'}</span>
           <span aria-hidden className="text-text-muted/30">·</span>
           <span>
             {played}/{scheduled} partidos
@@ -166,7 +167,7 @@ export default function GroupStandingsTable({ group }: { group: GroupData }) {
                   Nº
                 </th>
                 <th className={`${stickyName} px-3 py-2 text-left font-semibold min-w-[150px]`}>
-                  Jugador
+                  {pairs?'Pareja':'Jugador'}
                 </th>
 
                 {idx.map(i => (

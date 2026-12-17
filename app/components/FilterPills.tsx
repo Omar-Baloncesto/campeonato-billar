@@ -1,9 +1,10 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 
 interface FilterPillsProps {
-  items: { key: string; label: string; color?: string }[];
+  items: { key: string; label: string; color?: string; phase?: number | string }[];
   active: string;
   onChange: (key: string) => void;
   variant?: 'solid' | 'outline';
@@ -77,7 +78,9 @@ export default function FilterPills({ items, active, onChange, variant = 'solid'
               onClick={() => onChange(item.key)}
               role="tab"
               aria-selected={isActive}
+              style={item.phase ? stageStyle(item.phase) : undefined}
               className={`
+                ${item.phase ? 'phase phase-pill' : ''}
                 px-3.5 py-1.5 rounded-full border-none text-xs font-medium cursor-pointer
                 transition-all duration-150 shrink-0 active:scale-95
                 ${isActive
@@ -86,7 +89,7 @@ export default function FilterPills({ items, active, onChange, variant = 'solid'
                 }
               `}
             >
-              {item.label}
+              {item.phase && <span className="phase-dot" aria-hidden />}{item.label}
             </button>
           );
         })}

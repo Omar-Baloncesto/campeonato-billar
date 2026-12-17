@@ -1,4 +1,6 @@
 'use client';
+import { shortRoundName } from '../lib/rounds';
+import { stageStyle } from '../lib/stageColors';
 
 import { useMemo } from 'react';
 import type { EliminationMatch } from '../data/types';
@@ -18,8 +20,8 @@ import { fmtInt, fmtPct } from '../lib/format';
  *  altura de sus dos alimentadores.
  * ================================================================== */
 
-const CARD_W = 184;
-const CARD_H = 58;
+const CARD_W = 226;
+const CARD_H = 80;
 const V_GAP = 12;
 const H_GAP = 36;
 const LABEL_H = 34;
@@ -92,14 +94,14 @@ function Slot({
 }) {
   return (
     <div
-      className="flex items-center gap-1.5 px-2 h-[26px] rounded"
+      className="flex items-center gap-1.5 px-2 h-[36px] rounded"
       style={{
         background: isWinner ? 'rgba(16,185,129,0.12)' : 'transparent',
       }}
     >
       <span
         title={name || 'Por definir'}
-        className={`flex-1 text-[11px] truncate ${
+        className={`flex-1 text-[11px] leading-tight line-clamp-2 break-words ${
           isBye || name.trim() === ''
             ? 'text-text-muted/40 italic'
             : isWinner
@@ -136,18 +138,10 @@ function MatchCard({ node, showPct, isFinal = false }: { node: Node; showPct: bo
 
   return (
     <div
-      className={`h-full rounded-lg border px-1 py-1 flex flex-col justify-center ${
-        isFinal && m.winner
-          ? 'border-2 border-[#F5B800]/50'
-          : m.isBye
-            ? 'border-border-subtle/60 bg-white/[0.01]'
-            : m.status === 'pending'
-              ? 'border-border-subtle border-dashed'
-              : 'border-border-light bg-white/[0.02]'
+      className={`phase phase-tree h-full rounded-lg border px-1 py-1 flex flex-col justify-center ${
+        isFinal && m.winner ? 'border-2' : !m.isBye && m.status === 'pending' ? 'border-dashed' : ''
       }`}
-      style={isFinal && m.winner
-        ? { background: 'linear-gradient(135deg, rgba(245,184,0,0.12), rgba(245,184,0,0.03))' }
-        : undefined}
+      style={stageStyle(m.roundName)}
     >
       <Slot
         name={m.playerA}
@@ -220,8 +214,8 @@ export default function BracketTree({
             className="absolute text-center"
             style={{ left: colX(r), top: 0, width: CARD_W }}
           >
-            <span className="text-[10px] tracking-[0.12em] uppercase font-bold text-text-muted">
-              {roundNames[r]}
+            <span className="phase phase-tag uppercase" style={stageStyle(roundNames[r])}>
+              {shortRoundName(roundNames[r])}
             </span>
           </div>
         ))}

@@ -1,0 +1,55 @@
+/* Paleta común de partidos, grupos y rondas. El texto se adapta al tema. */
+.phase {
+  --phase-base: var(--m-panel, var(--color-bg-card));
+  --phase-bg: color-mix(in srgb, var(--phase) 16%, var(--phase-base));
+  --phase-line: color-mix(in srgb, var(--phase) 36%, var(--phase-base));
+  --phase-ink: color-mix(in srgb, var(--phase) 35%, white);
+  --phase-fill: color-mix(in srgb, var(--phase) 26%, var(--phase-base));
+}
+[data-theme=light] .phase {
+  --phase-bg: color-mix(in srgb, var(--phase) 10%, white);
+  --phase-ink: color-mix(in srgb, var(--phase) 54%, #071626);
+  --phase-fill: color-mix(in srgb, var(--phase) 18%, white);
+}
+main .phase.phase-card {
+  background:var(--phase-bg);
+  border:1px solid var(--phase-line);
+  border-inline-start:4px solid var(--phase);
+}
+.phase .phase-tag, .phase.phase-tag, .phase .phase-id {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.38rem;
+  background:var(--phase-fill);
+  color:var(--phase-ink);
+  font-weight:800;
+  padding:.25rem .55rem;
+  line-height:1.4;
+  font-size:.75rem;
+  border-radius:7px;
+  font-variant-numeric:tabular-nums;
+}
+.phase.phase-tag.phase-number {min-width:2rem}
+.phase .phase-title {color:var(--phase-ink)}
+.phase .phase-dot {display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--phase);margin-right:6px}
+.phase.phase-pill[aria-selected=true] {background:var(--phase-fill);color:var(--phase-ink);box-shadow:inset 0 0 0 1px var(--phase)}
+.phase.phase-pill:hover {color:var(--phase-ink);background:var(--phase-bg)}
+.phase.phase-card .phase-team {white-space:normal;overflow-wrap:anywhere}
+
+.phase .phase-id {border-radius:50%;font-size:.9rem}
+.phase.phase-heading {padding:.6rem .9rem;border-radius:10px}
+.phase.phase-heading h3 {font-size:.95rem;letter-spacing:.06em}
+.phase.phase-tree {background:var(--phase-bg);border-color:var(--phase-line);border-left:3px solid var(--phase)}
+
+
+.phase.phase-card :is(.text-\[9px\],.text-\[10px\]) {font-size:11px}
+.phase.phase-card [class*="text-text-muted/"] {color:var(--color-text-muted)}
+.phase.phase-card .phase-score {font-variant-numeric:tabular-nums}
+@media(max-width:540px) {
+  main table .club-name {min-width:132px;max-width:40vw;white-space:normal;overflow-wrap:anywhere;padding-inline:8px;line-height:1.45}
+  .phase-card .phase-score {flex-wrap:wrap;justify-content:flex-end;gap:6px 8px}
+  .phase-card .phase-score>div:first-child {flex:1 1 100%;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .phase-card .phase-score>div:first-child>div:last-child:not(:only-child) {white-space:nowrap}
+  .phase-card .phase-team {font-size:13px}
+}

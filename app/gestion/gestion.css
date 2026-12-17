@@ -43,3 +43,21 @@
 
 .mg-auth-code {line-height:1.55;background:color-mix(in srgb,var(--m-panel),var(--m-accent) 12%);border-radius:8px}
 .mg-auth-code strong {display:block;font-size:24px;letter-spacing:.07em;margin:6px 0;user-select:all}
+
+.management>.mg-top small{color:var(--accent)}
+.management>.mg-top>.mg-actions button{font-size:13px;padding-inline:12px}
+.management .mg-categories button{border-radius:13px;line-height:1.45}
+.management .mg-categories button[aria-pressed=true]{
+  background:color-mix(in srgb,var(--accent) 10%,var(--m-panel));
+  color:var(--accent);border-color:var(--accent);box-shadow:inset 4px 0 var(--accent)
+}
+.management .mg-categories button span{opacity:1;color:var(--m-muted)}
+.management :is(input,select,textarea):focus-visible{outline-color:var(--accent)}
+@media(max-width:600px){
+  .management{margin-top:20px}
+  .management>.mg-top>.mg-actions{justify-content:start;gap:6px}
+  .management>.mg-top>.mg-actions button{padding-inline:9px;font-size:12px;min-height:38px}
+  .management .mg-categories button{font-size:13px;padding:10px 12px}
+  .mg-categories span{font-size:11px}
+  .management .org-cover .mg-actions{justify-content:start;gap:6px}
+}

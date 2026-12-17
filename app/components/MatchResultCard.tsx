@@ -1,14 +1,6 @@
+import { stageStyle } from '../lib/stageColors';
 import type { GroupResult } from '../data/types';
 import { fmtInt, fmtAvg, fmtPct, EMPTY } from '../lib/format';
-
-const GROUP_COLORS = [
-  '#10b981', '#f59e0b', '#3b82f6', '#a855f7', '#06b6d4',
-  '#ec4899', '#f97316', '#f43f5e', '#84cc16', '#8b5cf6', '#14b8a6',
-];
-
-function groupColor(group: number): string {
-  return GROUP_COLORS[(group - 1 + GROUP_COLORS.length) % GROUP_COLORS.length];
-}
 
 const STATUS_STYLE: Record<GroupResult['status'], { label: string; className: string }> = {
   played: { label: 'Finalizado', className: 'bg-emerald-500/10 text-emerald-400' },
@@ -32,14 +24,14 @@ function PlayerRow({
 }) {
   return (
     <div
-      className="flex items-center gap-2 px-3 py-2.5 rounded-lg"
+      className="phase-score flex items-center gap-2 px-3 py-2.5 rounded-lg"
       style={{
         background: isWinner ? 'rgba(16, 185, 129, 0.08)' : 'var(--row-bg, rgba(255,255,255,0.02))',
         border: isWinner ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid var(--color-border-light)',
       }}
     >
       <div className={`flex-1 min-w-0 ${dim ? 'opacity-70' : ''}`}>
-        <div className={`text-sm font-semibold truncate ${isWinner ? 'text-text-primary' : 'text-text-muted'}`}>
+        <div className={`text-sm font-semibold phase-team ${isWinner ? 'text-text-primary' : 'text-text-muted'}`}>
           {name}
         </div>
         {target !== null && (
@@ -71,7 +63,7 @@ function PlayerRow({
   );
 }
 
-export default function MatchResultCard({ result }: { result: GroupResult }) {
+export default function MatchResultCard({ result, pairs }: { result: GroupResult; pairs: boolean }) {
   const winnerA = result.winner !== '' && result.winner === result.playerA;
   const winnerB = result.winner !== '' && result.winner === result.playerB;
   const pending = result.status === 'pending';
@@ -95,11 +87,11 @@ export default function MatchResultCard({ result }: { result: GroupResult }) {
 
   return (
     <div
-      className={`glass-card rounded-xl p-3.5 glow-hover ${pending ? 'opacity-60' : ''}`}
-      style={{ borderLeft: `3px solid ${groupColor(result.group)}` }}
+      className="glass-card rounded-xl p-3.5 glow-hover phase phase-card"
+      style={stageStyle(result.group)}
     >
       <div className="flex items-center justify-between mb-2.5 gap-2">
-        <span className="text-[11px] text-text-muted tracking-wider uppercase">
+        <span className="phase-tag">
           Grupo {result.group} · Partido {result.match}
         </span>
         <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${status.className}`}>
@@ -108,7 +100,7 @@ export default function MatchResultCard({ result }: { result: GroupResult }) {
       </div>
 
       <div className="flex gap-2 text-[9px] text-text-muted/80 mb-1.5 px-3 font-medium uppercase tracking-wider">
-        <span className="flex-1">Jugador</span>
+        <span className="flex-1">{pairs?'Pareja':'Jugador'}</span>
         <span className="w-8 text-center">Car</span>
         <span className="w-8 text-center">Ent</span>
         <span className="w-12 text-center">Prom</span>

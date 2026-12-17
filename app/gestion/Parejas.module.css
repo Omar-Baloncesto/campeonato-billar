@@ -50,13 +50,13 @@
 .bar {
   padding: 12px 15px;
   justify-content: space-between;
-  background: linear-gradient(105deg,#073f38,#086454);
+  background: linear-gradient(105deg,color-mix(in srgb,var(--phase) 48%,#08192a),color-mix(in srgb,var(--phase) 72%,#08192a));
   color: white;
 }
 .bar h3 { font-weight: 750; font-size: 16px; letter-spacing: -.025em; }
 .board .bar span {
   font-size: 11px;
-  color: #e0fff4;
+  color: #fff;
   border-radius: 99px;
   padding: 3px 9px;
   background: #ffffff1f;

@@ -4,6 +4,7 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource/barlow-condensed/latin-800.css";
 import "./globals.css";
 import "./club.css";
+import "./phases.css";
 import {connected,current} from './lib/torneo-db';
 import AppShell from "./components/AppShell";
 

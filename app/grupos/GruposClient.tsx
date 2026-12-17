@@ -1,4 +1,5 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import { useState, useMemo } from 'react';
 import FilterPills from '../components/FilterPills';
@@ -28,6 +29,7 @@ export default function GruposClient({first,
   ranking: RankedPlayer[];
   config: TournamentConfig;
 }) {
+  const pairs = config.category === 'Parejas';
   const [view, setView] = useState('groups');
   const [groupFilter, setGroupFilter] = useState('all');
 
@@ -39,7 +41,7 @@ export default function GruposClient({first,
 
   const groupItems = [
     { key: 'all', label: 'Todos' },
-    ...groups.map(g => ({ key: String(g.number), label: `Grupo ${g.number}` })),
+    ...groups.map(g => ({ key: String(g.number), label: `Grupo ${g.number}`, phase: g.number })),
   ];
 
   const filtered = groupFilter === 'all'
@@ -120,13 +122,13 @@ export default function GruposClient({first,
             Fase de Grupos
           </h2>
           <p className="text-sm text-text-muted mt-1">
-            {groups.length} grupos · {totalPlayers} jugadores · {playedMatches} de {scheduledMatches} partidos resueltos
+            {groups.length} grupos · {totalPlayers} {pairs?'parejas':'jugadores'} · {playedMatches} de {scheduledMatches} partidos resueltos
           </p>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
           <StatCard label="Grupos" value={groups.length} />
-          <StatCard label="Jugadores" value={totalPlayers} />
+          <StatCard label={pairs?'Parejas':'Jugadores'} value={totalPlayers} />
           <StatCard
             label="Partidos"
             value={`${playedMatches}/${scheduledMatches}`}
@@ -139,7 +141,7 @@ export default function GruposClient({first,
           <FilterPills items={viewItems} active={view} onChange={setView} />
         </div>
 
-        {view === 'cuadro' && <CuadroPrincipal groups={groups} />}
+        {view === 'cuadro' && <CuadroPrincipal pairs={pairs} groups={groups} />}
 
         {view === 'groups' && (
           <>
@@ -156,7 +158,7 @@ export default function GruposClient({first,
               <>
                 <div className="flex flex-col gap-4 stagger-children">
                   {filtered.map(group => (
-                    <GroupStandingsTable key={group.number} group={group} />
+                    <GroupStandingsTable pairs={pairs} key={group.number} group={group} />
                   ))}
                 </div>
 
@@ -178,7 +180,7 @@ export default function GruposClient({first,
                 Clasificación General
               </h3>
               <p className="text-[11px] text-text-muted mt-1">
-                {totalPlayers} jugadores · cuadro de {bracketSize}
+                {totalPlayers} {pairs?'parejas':'jugadores'} · cuadro de {bracketSize}
                 {' · '}Primero se comparan los ganadores de grupo y luego los de cada puesto. La última columna muestra el cuadro real.
               </p>
             </div>
@@ -187,7 +189,7 @@ export default function GruposClient({first,
                 <thead>
                   <tr className="text-text-muted/70 border-b border-border-subtle">
                     <th className="px-3 py-2.5 text-left font-semibold w-10">#</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Jugador</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">{pairs?'Pareja':'Jugador'}</th>
                     <th className="px-2 py-2.5 text-center font-semibold">Grupo</th>
                     <th className="px-2 py-2.5 text-center font-semibold" title="Puesto dentro del grupo">Pos</th>
                     <th className="px-2 py-2.5 text-center font-semibold">Pts</th>
@@ -208,7 +210,7 @@ export default function GruposClient({first,
                       >
                         <td className="px-3 py-2.5">{medal(pos)}</td>
                         <td className="px-3 py-2.5 font-semibold text-text-primary">{player}{(row?.reason||row?.tie)&&<div className="text-xs text-text-muted">{row.reason||row.tie}</div>}</td>
-                        <td className="px-2 py-2.5 text-center font-mono text-text-muted">{row?.group ?? EMPTY}</td>
+                        <td className="px-2 py-2.5 text-center font-mono text-text-muted">{row?.group ? <span className="phase phase-tag phase-number" style={stageStyle(row.group)}>{row.group}</span> : EMPTY}</td>
                         <td className="px-2 py-2.5 text-center font-mono text-text-muted">{row ? `${row.groupOrder}º` : EMPTY}</td>
                         <td className="px-2 py-2.5 text-center font-mono font-bold text-text-primary tabular-nums">{row?.totalPts ?? EMPTY}</td>
                         <td className="px-2 py-2.5 text-center font-mono font-bold">{fmtAvg(row?.average)}</td>

@@ -1,3 +1,4 @@
+import { stageStyle } from '../lib/stageColors';
 import { useState } from 'react';
 import { Check, Minus, Pencil, Plus, RotateCcw, Trophy } from 'lucide-react';
 import { blankScore, fixtures, standings, type League, type Score } from './league';
@@ -95,7 +96,7 @@ export default function Scoreboard({league, save}: {
             <div className="section-title"><h2>Partidos</h2><span className="note">{done} de {matches.length} finalizados</span></div>
             <div className="fixtures">
               {matches.map(m => (
-                <button key={m.key} aria-pressed={m.key === match.key} onClick={() => {
+                <button key={m.key} style={stageStyle(m.round)} className="phase phase-card" aria-pressed={m.key === match.key} onClick={() => {
                   setSelected(m.key);
                   document.getElementById('marcador')?.scrollIntoView({block:'nearest'});
                 }}>

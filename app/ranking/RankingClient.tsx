@@ -1,4 +1,5 @@
 'use client';
+import { stageStyle } from '../lib/stageColors';
 
 import { useState, useMemo, useRef, useEffect, useCallback, Fragment } from 'react';
 import { getCityColor } from '../lib/constants';
@@ -24,7 +25,9 @@ export default function RankingClient({
   rankingGroups,
   roundNames,
   players,
+  pairs,
 }: {
+  pairs: boolean;
   rankingFinal: RankingFinalRow[];
   rankingGroups: RankingGroupRow[];
   roundNames: Record<number, string>;
@@ -73,6 +76,7 @@ export default function RankingClient({
               grupos={rankingGroups}
               roundNames={roundNames}
               byName={byName}
+              pairs={pairs}
             />
           )
         )}
@@ -85,6 +89,7 @@ export default function RankingClient({
               filas={rankingGroups}
               detalleOrden={detalleOrden}
               byName={byName}
+              pairs={pairs}
             />
           )
         )}
@@ -110,7 +115,9 @@ function TablaRankingGrupos({
   filas,
   detalleOrden,
   byName,
+  pairs,
 }: {
+  pairs: boolean;
   filas: RankingGroupRow[];
   detalleOrden: boolean;
   byName: Map<string, Player>;
@@ -140,7 +147,7 @@ function TablaRankingGrupos({
 
   // Columnas fijas al desplazar: # y Jugador.
   const stickyNo = 'sticky left-0 z-20 bg-bg-card w-12 min-w-12 max-w-12 box-border';
-  const stickyName = 'sticky left-12 z-20 bg-bg-card';
+  const stickyName = 'club-name sticky left-12 z-20 bg-bg-card';
 
   return (
     <div className="glass-card rounded-xl overflow-hidden">
@@ -166,7 +173,7 @@ function TablaRankingGrupos({
 
               <tr className="text-text-muted/70 text-xs border-b border-border-subtle">
                 <th className={`${stickyNo} px-3 py-3 text-left`}>#</th>
-                <th className={`${stickyName} px-3 py-3 text-left min-w-[150px]`}>Jugador</th>
+                <th className={`${stickyName} px-3 py-3 text-left min-w-[150px]`}>{pairs?'Pareja':'Jugador'}</th>
                 <th className="px-3 py-3 text-left">Categoría</th>
 
                 {detalleOrden ? (
@@ -249,7 +256,7 @@ function TablaRankingGrupos({
                     {detalleOrden ? (
                       <>
                         <td className={`${SEP} px-2 py-3 text-center font-mono text-text-muted tabular-nums`}>
-                          {r.group ?? p?.group ?? EMPTY}
+                          <span className="phase phase-tag phase-number" style={stageStyle(r.group ?? p?.group ?? 0)}>{r.group ?? p?.group ?? EMPTY}</span>
                         </td>
                         <td className="px-2 py-3 text-center font-mono text-text-primary tabular-nums">
                           {r.groupOrder ? `${r.groupOrder}º` : EMPTY}
@@ -277,7 +284,7 @@ function TablaRankingGrupos({
                     ) : (
                       <>
                         <td className={`${SEP} px-2 py-3 text-center font-mono text-text-muted tabular-nums`}>
-                          {r.group ?? p?.group ?? EMPTY}
+                          <span className="phase phase-tag phase-number" style={stageStyle(r.group ?? p?.group ?? 0)}>{r.group ?? p?.group ?? EMPTY}</span>
                         </td>
                         <td className="px-2 py-3 text-center font-mono text-emerald-400 tabular-nums">{r.carambolas}</td>
                         <td className="px-2 py-3 text-center font-mono text-text-muted tabular-nums">{r.entries}</td>
@@ -330,7 +337,9 @@ function TablaRankingFinal({
   grupos,
   roundNames,
   byName,
+  pairs,
 }: {
+  pairs: boolean;
   filas: RankingFinalRow[];
   grupos: RankingGroupRow[];
   roundNames: Record<number, string>;
@@ -370,7 +379,7 @@ function TablaRankingFinal({
   };
 
   const stickyNo = 'sticky left-0 z-20 bg-bg-card w-12 min-w-12 max-w-12 box-border';
-  const stickyName = 'sticky left-12 z-20 bg-bg-card';
+  const stickyName = 'club-name sticky left-12 z-20 bg-bg-card';
 
   return (
     <div className="glass-card rounded-xl overflow-hidden">
@@ -379,8 +388,8 @@ function TablaRankingFinal({
           Ranking Final del Torneo
         </h3>
         <p className="text-[11px] text-text-muted">
-          {filas.length} jugadores
-          {detalle && <> · hasta dónde llegó cada uno, y cómo rindió</>}
+          {filas.length} {pairs?'parejas':'jugadores'}
+          {detalle && <> · etapa alcanzada y rendimiento</>}
           {desborda && <span className="text-text-muted/50"> · desliza →</span>}
         </p>
       </div>
@@ -421,7 +430,7 @@ function TablaRankingFinal({
 
               <tr className="text-text-muted/70 text-xs border-b border-border-subtle">
                 <th className={`${stickyNo} px-3 py-3 text-left`}>#</th>
-                <th className={`${stickyName} px-3 py-3 text-left min-w-[150px]`}>Jugador</th>
+                <th className={`${stickyName} px-3 py-3 text-left min-w-[150px]`}>{pairs?'Pareja':'Jugador'}</th>
                 <th className="px-3 py-3 text-left">Categoría</th>
 
                 {detalle ? (
@@ -580,5 +589,5 @@ function EtapaBadge({ etiqueta }: { etiqueta: string }) {
       </span>
     );
   }
-  return <span className="text-xs text-text-muted">{etiqueta}</span>;
+  return <span style={stageStyle(etiqueta)} className="phase phase-tag">{etiqueta}</span>;
 }

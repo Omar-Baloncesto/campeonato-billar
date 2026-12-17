@@ -1,3 +1,4 @@
+import {stageStyle} from '../lib/stageColors';
 import { CalendarDays, Layers, UsersRound } from 'lucide-react';
 import type { Entry, Match, Setup } from '../lib/competencia';
 import styles from './Parejas.module.css';
@@ -30,7 +31,7 @@ export function PairGroups({teams,buckets,manual=false}:{teams:Entry[];buckets:n
     </div>
     <div className={'org-buckets '+styles.groups+(manual?' '+styles.manual:'')}>
       {buckets.map((group,i)=><section className={styles.group} key={i} aria-label={'Grupo '+(i+1)}>
-        <div className={styles.bar}>
+        <div className={styles.bar} style={stageStyle(i+1)}>
           <h3>Grupo {i+1}</h3>
           <span>{group.length} {group.length===1?'pareja':'parejas'}</span>
         </div>
