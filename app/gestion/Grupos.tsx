@@ -1,4 +1,5 @@
 'use client';
+import {PairGroups} from './Parejas';
 import {useState} from 'react';
 import {nameOf,norm,type Setup} from '../lib/competencia';
 import {balanced,suggested} from '../lib/distribucion';
@@ -52,11 +53,11 @@ export default function Grupos({setup:s,busy,change,back,preview}:Props){
         <button disabled={busy} onClick={()=>{if(confirm('¿Dejar a todos sin grupo para asignarlos uno a uno?')){filter('');change({assignment:ids.map(()=>0)});}}}>Asignar desde cero</button>
       </div>
     </>}
-    <div className="org-buckets" aria-live="polite">{buckets.map((g,i)=><div key={i} className={'org-box'+(g.length<2?' missing':'')}>
+    {manual&&s.mode==='Parejas'?<PairGroups teams={s.teams} buckets={buckets} manual/>: <div className="org-buckets" aria-live="polite">{buckets.map((g,i)=><div key={i} className={'org-box'+(g.length<2?' missing':'')}>
       <div className="mg-top"><strong>Grupo {i+1}</strong><b>{g.length} {unit}</b></div>
       {manual?g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>):<span>{g.length*(g.length-1)/2} partidos</span>}
       {g.length<2&&<span>Faltan {2-g.length}</span>}
-    </div>)}</div>
+    </div>)}</div>}
     {manual&&<>
       <div className="mg-top"><strong>{n-remaining} de {n} asignados</strong><span>{remaining} sin grupo</span></div>
       <input value={search} type="search" aria-label="Buscar inscrito" placeholder="Buscar por nombre" onChange={e=>filter(e.target.value)}/>

@@ -9,6 +9,8 @@ import Dias,{Days} from './Dias';
 import {scheduleDays} from '../lib/horarios';
 import Metas from './Metas';
 import {defaultGoal,levelFor,members,pairDefault,setDraftGoal,updatePair,type Level} from '../lib/metas';
+import {PairGroups,PairList,PairHeading,PairMatch} from './Parejas';
+import pairStyles from './Parejas.module.css';
 import Grupos from './Grupos';
 
 export type Send=(edit:object,preview?:boolean)=>Promise<Match[]>;
@@ -270,7 +272,7 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     {(step===3||step===4&&!dates)&&<details><summary>Meta por categoría</summary>{metas}</details>}
     {step===3&&<details><summary>Editar días de juego</summary><Days value={s} change={change}/></details>}
     {step===3&&pair&&<details><summary>Revisar parejas y metas · {s.teams.length}</summary>
-      <div className="org-roster">{s.teams.map((t,i)=><div className="org-side" key={i}><strong>{i+1}. {nameOf(t)}</strong><span>{levelFor(s,t)} · Meta {t.goal}</span></div>)}</div>
+      <div className="org-roster"><PairList teams={s.teams}/></div>
       <button onClick={()=>move(2)}>Editar parejas y categorías</button>
     </details>}
     {step===3&&<Grupos setup={s} busy={busy} change={change} back={()=>move(2)} preview={draw}/>}
@@ -280,25 +282,30 @@ export default function Nuevo({store,discarded,book,category,empty,send,close,hi
     })} close={()=>editDates(false)}
       preview={async hours=>build({...s,...hours})}
       apply={async(hours,games)=>{set({...s,...hours,overrides:undefined});show(games);warn('');}}/>}
-    {step===4&&!dates&&<><h2>{s.title} · Vista previa</h2>
-      <p>{s.teams.length} {unit} · {s.groupCount} grupos · {preview.length} partidos en total. El campeonato actual sigue publicado hasta que confirmes.</p>
+    {step===4&&!dates&&<>
+      {pair?<PairHeading setup={s} matchCount={preview.length}/>:<><h2>{s.title} · Vista previa</h2>
+      <p>{s.teams.length} {unit} · {s.groupCount} grupos · {preview.length} partidos en total. El campeonato actual sigue publicado hasta que confirmes.</p></>}
       {s.reserve&&<b>Suplente · {s.reserve}</b>}
-      <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} className="org-box"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}{pair&&<span> · {levelFor(s,s.teams[j])} · Meta {s.teams[j].goal}</span>}</div>)}</div>)}</div>
+      {pair?<PairGroups teams={s.teams} buckets={bucketsFor(s)}/>: <div className="org-buckets">{bucketsFor(s).map((g,i)=><div key={i} className="org-box"><small>Grupo {i+1} · {g.length} {unit}</small>{g.map(j=><div key={j}>{nameOf(s.teams[j])}</div>)}</div>)}</div>}
       <div className="mg-actions"><button disabled={busy} onClick={()=>{editDates(true);up();}}>Editar días de juego</button>
         <button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button>
         <button disabled={busy} onClick={()=>move(3)}>Ajustar grupos</button>
         {auto&&<button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>}
       </div>
-      <p>Ajusta las fechas y horas antes de publicar. También podrás cambiarlas desde Partidos. Los cambios manuales sustituyen el horario automático.</p>
+      {pair?<div className={pairStyles.scheduleTitle}>
+        <h3>Calendario de partidos</h3>
+        <span>Si ajustas la fecha o la hora, se usará el horario que elijas. Después de publicar podrás editarlo en Partidos.</span>
+      </div>:<p>Ajusta las fechas y horas antes de publicar. También podrás cambiarlas desde Partidos. Los cambios manuales sustituyen el horario automático.</p>}
       <div className="org-preview">{preview.map(m=>{
         const key=m.stage+m.index,when=s.overrides?.[key]||{date:toISO(m.date),time:m.time};
         const update=(p:Partial<typeof when>)=>change({overrides:{...s.overrides,[key]:{...when,...p}}});
-        return <div key={key} className="org-calendar">
-          <div><strong>{m.label}</strong><div>{m.home||'Por definir'} vs. {m.away||'Por definir'}</div></div>
+        return <div key={key} className={pair?`org-calendar ${pairStyles.calendar}`:"org-calendar"}>
+          {pair?<PairMatch match={m}/>: <div><strong>{m.label}</strong><div>{m.home||'Por definir'} vs. {m.away||'Por definir'}</div></div>}
           <label>Fecha<input type="date" value={when.date} onChange={e=>update({date:e.target.value})}/></label>
           <label>Hora<input type="time" value={when.time} onChange={e=>update({time:e.target.value})}/></label>
         </div>;
       })}</div>
+      {pair&&!empty&&<p>El campeonato actual sigue publicado hasta que confirmes.</p>}
       <div className="mg-actions"><button disabled={busy} className="mg-main" onClick={()=>draw(false,true)}>Publicar campeonato</button></div></>}
     {busy&&<p role="status">Procesando…</p>}{error&&<p role="alert">{error}</p>}
   </div>;
