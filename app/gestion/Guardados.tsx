@@ -2,6 +2,7 @@ import {categories,type Archive,type Category} from '../lib/competencia';
 import styles from './Guardados.module.css';
 
 type Props={
+  owner:boolean;
   published:Archive[];
   archives:Archive[];
   busy:boolean;
@@ -11,7 +12,7 @@ type Props={
 
 const dateFormat=new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota'});
 
-export default function Guardados({published,archives,busy,open,manage}:Props){
+export default function Guardados({owner,published,archives,busy,open,manage}:Props){
   const saved=archives.filter(a=>!a.trash);
   const trash=archives.filter(a=>a.trash);
   function row(a:Archive,active:boolean){
@@ -26,7 +27,7 @@ export default function Guardados({published,archives,busy,open,manage}:Props){
       </div>
       {a.trash?<button disabled={busy} onClick={()=>manage('undo',a)}>Recuperar</button>:
         <div className="mg-actions">
-          <button disabled={busy} className="mg-delete" onClick={()=>manage(active?'trashPublished':'trash',a)}>Borrar</button>
+          {owner&&<button disabled={busy} className="mg-delete" onClick={()=>manage(active?'trashPublished':'trash',a)}>Borrar</button>}
           <button disabled={busy} className="mg-main" onClick={()=>active?open(a.category):manage('restore',a)}>
             {active?'Abrir torneo':'Abrir y publicar'}
           </button>
@@ -35,16 +36,16 @@ export default function Guardados({published,archives,busy,open,manage}:Props){
   }
   return <div className="org">
     <section className="org-card">
-      <h2>Torneos guardados</h2>
+      <h2>{owner?'Torneos guardados':'Torneos publicados'}</h2>
       <p className={styles.note}>Cada torneo se guarda al publicarlo. Si publicas otro en la misma categoría, el anterior queda archivado con todos sus resultados.</p>
       {!published.length&&!saved.length&&<p>Aún no hay torneos guardados.</p>}
       {published.map(a=>row(a,true))}
       {saved.map(a=>row(a,false))}
     </section>
-    <details className="org-card">
+    {owner&&<details className="org-card">
       <summary>Papelera · {trash.length}</summary>
       <p className={styles.note}>Los torneos permanecen aquí hasta que los recuperes. Al recuperarlos vuelven al archivo y puedes elegir cuándo publicarlos.</p>
       {trash.map(a=>row(a,false))}
-    </details>
+    </details>}
   </div>;
 }

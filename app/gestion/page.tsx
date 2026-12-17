@@ -8,6 +8,7 @@ import './gestion.css';
 import {categories,type Category,type Archive,type DraftState} from '../lib/competencia';
 import {lastCategory,remember,pendingDraft,settleDraft} from './borrador';
 import Centro from './Centro';
+import Accesos from './Accesos';
 import Guardados from './Guardados';
 
 async function call(method='GET',body?:object,category?:Category) {
@@ -43,7 +44,9 @@ export default function Gestion(){
   const [openPublished,setOpenPublished]=useState(false);
   const [advanced,advancedMode]=useState(false);
 
-  const [state,setState]=useState<(State&{draft:DraftState})|null>(null);
+  const [state,setState]=useState<(State&{draft:DraftState;role:'super'|'organizador'})|null>(null);
+  const [code,setCode]=useState('');
+  const owner=state?.role==='super';
   const [section,setSection]=useState(Object.keys(sections)[0]);
   const [draft,setDraft]=useState<Edit|null>(null);
   const [search,setSearch]=useState('');
@@ -57,6 +60,21 @@ export default function Gestion(){
     call().then(data=>{if(active)setState(data);}).catch(()=>{});
     return ()=>{active=false;};
   },[]);
+  useEffect(()=>{
+    if(!state?.role)return;
+    let active=true;
+    async function verify(){
+      try{
+        const r=await fetch('/api/gestion?acceso=sesion',{cache:'no-store'});
+        if(r.status===401||(r.ok&&(await r.json()).role!==state?.role)){
+          if(active)location.reload();
+        }
+      }catch{/* El servidor vuelve a comprobar la sesión antes de cada operación. */}
+    }
+    const timer=setInterval(verify,30000);
+    window.addEventListener('focus',verify);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',verify);};
+  },[state?.role]);
   async function run(action:()=>Promise<void>){
     setBusy(true);setError('');setInfo('');
     try{await action();}catch(e){setError(message(e));}finally{setBusy(false);}
@@ -123,9 +141,10 @@ export default function Gestion(){
   }
   return <div className={'management '+sport}>
     <div className="mg-top">
-      <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
+      <div><small>{state?(owner?'Superadministrador':'Organizador'):'Administración'} · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
-        <button disabled={busy||!state.id||history} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
+        {owner&&<Accesos disabled={busy}/>}
+        {owner&&<button disabled={busy||!state.id||history} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>}
         <button onClick={()=>run(async()=>{setState(await call('GET',undefined,state.category));setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
         <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);setOpenPublished(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
@@ -133,19 +152,30 @@ export default function Gestion(){
     {state&&<nav aria-label="Categorías y torneos" className="mg-categories">
       {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={busy} aria-pressed={!history&&c===state.category}
         onClick={()=>run(()=>load(c))}>{categories[c]}<span>{state.draft.filled.includes(c)||pendingDraft(c)?(state.active[c]?'Publicado y borrador':'Borrador'):state.active[c]?'Publicado':'+ Crear'}</span></button>)}
-      <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>Torneos guardados<span>{state.published.length+state.archives.filter(a=>!a.trash).length} en total · Papelera</span></button>
+      <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>{owner?'Torneos guardados':'Torneos publicados'}<span>{state.published.length+state.archives.filter(a=>!a.trash).length} en total{owner?' · Papelera':''}</span></button>
     </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
     {info&&<p role="status">{info}</p>}
     {!state?<form className="mg-login" onSubmit={e=>{
       e.preventDefault();const password=new FormData(e.currentTarget).get('password');
-      run(async()=>{await call('POST',{password});setState(await call());});
+      setCode('');
+      run(async()=>{
+        const result=await call('POST',{password});
+        if(result.pending){setCode(result.pending);return;}
+        setState(await call());
+      });
     }}>
-      <h2>Acceso del organizador</h2>
+      <h2>Acceso a la organización</h2>
+      <p className="mg-hint">Si eres el organizador, usa siempre el mismo navegador y evita el modo privado. La primera vez necesitarás autorización.</p>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
+      {code&&<div role="status" className="mg-auth-code">
+        <b>Código para tu superadministrador</b>
+        <strong>{code}</strong>
+        Comunícaselo directamente. Vence en 10 minutos. Cuando te confirme la autorización, pulsa «Entrar» otra vez en este navegador. Evita el modo privado.
+      </div>}
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:history?<Guardados published={state.published} archives={state.archives} busy={busy} manage={manage}
-      open={category=>run(()=>load(category,false,true))}/>:!advanced?<Centro openPublished={openPublished} draft={state.draft} key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
+    </form>:history?<Guardados owner={owner} published={state.published} archives={state.archives} busy={busy} manage={manage}
+      open={category=>run(()=>load(category,false,true))}/>:!owner||!advanced?<Centro openPublished={openPublished} draft={state.draft} key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
       archive={()=>manage('archive')} history={()=>run(()=>load(state.category,true))}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
 
