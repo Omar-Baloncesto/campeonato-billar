@@ -13,6 +13,7 @@ export default function AppShell({ children,category,active }: { children: React
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pathname = usePathname();
 
+  const flash=pathname==='/relampago';
   const publicView=active&&pathname!=='/gestion'&&pathname!=='/parejas';
   return (
     <ThemeProvider>
@@ -28,12 +29,13 @@ export default function AppShell({ children,category,active }: { children: React
         pathname={pathname}
       />
       {publicView&&<nav className="tournament-switch" aria-label="Campeonatos publicados">
-        {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={!active[c]} aria-pressed={category===c&&!!active[c]}
-          onClick={()=>{document.cookie='categoria='+c+'; Path=/; SameSite=Lax; Max-Age=31536000';location.reload();}}>{categories[c]}</button>)}
+        {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={!active[c]} aria-pressed={!flash&&category===c&&!!active[c]}
+          onClick={()=>{document.cookie='categoria='+c+'; Path=/; SameSite=Lax; Max-Age=31536000';if(flash)location.assign('/');else location.reload();}}>{categories[c]}</button>)}
+        <button aria-pressed={flash} onClick={()=>{if(!flash)location.assign('/relampago');}}>Torneo Relámpago</button>
       </nav>}
-      {publicView&&!Object.keys(active).length?<main className="text-center py-12">Aún no hay campeonatos publicados.</main>:children}
+      {publicView&&!flash&&!Object.keys(active).length?<main className="text-center py-12">Aún no hay campeonatos publicados.</main>:children}
       <ScrollToTop />
-      {pathname !== '/parejas' && pathname !== '/gestion' && <AutoRefresh intervalMs={12000} />}
+      {!flash && pathname !== '/parejas' && pathname !== '/gestion' && <AutoRefresh intervalMs={12000} />}
     </ThemeProvider>
   );
 }

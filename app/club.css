@@ -170,7 +170,7 @@ main input,main select {font-size: max(16px,1em)}
 .tournament-switch button:hover:not(:disabled) {color:var(--accent)}
 .tournament-switch button[aria-pressed=true],.tournament-switch button[aria-pressed=true]:hover {background:var(--accent);color:var(--color-bg-card)}
 .tournament-switch button:disabled{opacity:.52;cursor:default}
-@media(max-width:540px){.tournament-switch button{font-size:12px;padding:8px 6px}}
+@media(max-width:620px){.tournament-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(94%,420px)}.tournament-switch button{font-size:12px;padding:8px 6px}}
 
 .club-head {box-shadow:0 3px 15px #062d2510}
 .club-nav a[aria-current] {font-weight:800}

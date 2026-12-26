@@ -45,6 +45,7 @@ function db(){
 export async function queryTorneo<T>(name:string,args:Record<string,unknown>):Promise<T>{
   await connection();
   const queries:Record<string,[string,unknown[]]>={
+    relam:['select campeonato.relam($1,$2) as valor',[args.op,args.p]],
     acceso:['select campeonato.acceso($1,$2) as valor',[args.op,args.p]],
     borrador:['select campeonato.borrador($1) as valor',[args.c]],
     editar_borrador:['select campeonato.editar_borrador($1,$2,$3,$4) as valor',[args.c,args.base,args.nueva,args.datos]],

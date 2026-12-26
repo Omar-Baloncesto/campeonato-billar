@@ -1,0 +1,68 @@
+import { type NextRequest } from 'next/server';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { fail, json, sameOrigin, sessionProof } from '../gestion/acceso';
+import { rpc } from '../../lib/torneo-db';
+import { buildLightning, scoreLightning, updateLightning, type Panel } from '../../lib/relampago';
+
+const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
+const secure=(r:NextRequest)=>r.nextUrl.protocol==='https:'||r.headers.get('x-forwarded-proto')==='https';
+const cookie=(r:NextRequest)=>secure(r)?'__Host-relampago':'relampago';
+const conflict=()=>fail('El torneo o tu acceso cambió. Actualiza antes de continuar. No se sobrescribieron resultados.',409);
+const offline=()=>fail('No se pudo verificar el torneo. Revisa la conexión y actualiza.',503);
+function call<T>(r:NextRequest,op:string,data:object){
+  const token=r.cookies.get(cookie(r))?.value;
+  return rpc<T>('relam',{op,p:{...data,...sessionProof(r),scorer:token?digest(token):null}});
+}
+async function read(r:NextRequest,id?:string){
+  const panel=await call<Panel|null>(r,'read',{id});
+  if(panel&&!panel.book)panel.book=buildLightning(panel.config,panel.id).book;
+  return panel;
+}
+export async function GET(r:NextRequest){
+  const id=r.nextUrl.searchParams.get('id')||undefined;
+  if(id&&!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))return fail('Identificador inválido.');
+  try{
+    const panel=await read(r,id);
+    return panel?json(panel):fail('No hay un torneo disponible.',404);
+  }catch{return offline();}
+}
+export async function POST(r:NextRequest){
+  if(!sameOrigin(r))return fail('Solicitud inválida.',403);
+  const body=await r.json().catch(()=>null);
+  if(!body||typeof body.id!=='string')return fail('Revisa los datos.');
+  const {id,revision,action}=body;
+  try{
+    if(action==='join'){
+      const ip=r.headers.get('x-vercel-forwarded-for')||r.headers.get('x-real-ip')||'local';
+      if(!await rpc<boolean>('acceso',{op:'limite',p:{origen:digest('relampago|'+ip)}}))
+        return fail('Espera cinco minutos antes de volver a intentar.',429);
+      const token=randomBytes(32).toString('base64url');
+      if(typeof body.code!=='string'||!await call(r,action,{id,invite:digest(body.code.trim()),next:digest(token)}))
+        return fail('Código incorrecto, ya utilizado o vencido.',403);
+      const response=json({ok:true});
+      response.cookies.set(cookie(r),token,{httpOnly:true,secure:secure(r),sameSite:'strict',path:'/',maxAge:16*3600});
+      return response;
+    }
+    const current=await read(r);
+    if(!current||current.id!==id)return conflict();
+    if(action==='issue'||action==='revoke'){
+      if(current.role!=='super')return fail('Solo el superadministrador gestiona el código.',403);
+      const code=action==='issue'?'REL-'+randomBytes(16).toString('base64url'):undefined;
+      if(!await call(r,action,{id,invite:code?digest(code):null}))return conflict();
+      return json({ok:true,code});
+    }
+    if(current.role==='publico'||(current.role==='anotador'&&action!=='score'))
+      return fail('No tienes permiso para realizar esta operación.',403);
+    if(current.revision!==revision)return conflict();
+    const newId=randomUUID();
+    let data;
+    try{
+      if(action==='score')data=scoreLightning(current,body.result);
+      else if(action==='new')data=buildLightning(body.config,newId);
+      else if(action==='setup')data=updateLightning(current,body.config);
+      else return fail('Operación desconocida.');
+    }catch(e){return fail(e instanceof Error&&e.constructor===Error?e.message:'Revisa los datos del torneo.');}
+    if(!await call(r,action,{id,revision,newId,data}))return conflict();
+    return json({ok:true});
+  }catch{return offline();}
+}

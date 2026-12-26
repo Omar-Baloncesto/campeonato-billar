@@ -23,6 +23,10 @@ function readCookie(r:NextRequest,k:string){
   const v=r.cookies.get(name(r,k))?.value;
   return v&&/^[a-zA-Z0-9_-]{43}$/.test(v)?v:'';
 }
+export function sessionProof(r:NextRequest){
+  const token=readCookie(r,'sesion');
+  return token?{token:digest(token),equipo:digest(readCookie(r,'equipo'))}:{};
+}
 function access<T>(r:NextRequest,op:string,data:Fields={}){
   return rpc<T>('acceso',{op,p:{...data,token:digest(readCookie(r,'sesion')),equipo:digest(readCookie(r,'equipo'))}});
 }

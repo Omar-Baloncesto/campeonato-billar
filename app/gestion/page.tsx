@@ -8,6 +8,7 @@ import './gestion.css';
 import {categories,type Category,type Archive,type DraftState} from '../lib/competencia';
 import {lastCategory,remember,pendingDraft,settleDraft} from './borrador';
 import Centro from './Centro';
+import Relampago from '../relampago/Panel';
 import Accesos from './Accesos';
 import Guardados from './Guardados';
 
@@ -40,6 +41,11 @@ function calculated(section:string,index:number,row:string[]){
 }
 export default function Gestion(){
   const router=useRouter();
+  const [flash,setFlash]=useState(false);
+  function selectFlash(show:boolean){
+    setFlash(show);
+    window.history.replaceState(null,'',show?'/gestion?relampago=1':'/gestion');
+  }
   const [history,showHistory]=useState(false);
   const [openPublished,setOpenPublished]=useState(false);
   const [advanced,advancedMode]=useState(false);
@@ -57,6 +63,7 @@ export default function Gestion(){
   const modal=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     let active=true;
+    Promise.resolve().then(()=>{if(active)setFlash(new URLSearchParams(location.search).has('relampago'));});
     call().then(data=>{if(active)setState(data);}).catch(()=>{});
     return ()=>{active=false;};
   },[]);
@@ -82,6 +89,7 @@ export default function Gestion(){
   const context={category:state?.category,expected:state?.active[state.category]||null};
   async function load(c:Category,archived=false,published=false){
     const next=await call('GET',undefined,c);
+    if(flash)selectFlash(false);
     setState(next);showHistory(archived);setOpenPublished(published);advancedMode(false);setSearch('');setPage(0);
     if(!archived)remember(c);
     if(!archived&&next.id)document.cookie='categoria='+c+'; Path=/; SameSite=Lax; Max-Age=31536000';
@@ -144,14 +152,15 @@ export default function Gestion(){
       <div><small>{state?(owner?'Superadministrador':'Organizador'):'Administración'} · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
         {owner&&<Accesos disabled={busy}/>}
-        {owner&&<button disabled={busy||!state.id||history} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>}
-        <button onClick={()=>run(async()=>{setState(await call('GET',undefined,state.category));setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
+        {owner&&!flash&&<button disabled={busy||!state.id||history} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>}
+        {!flash&&<button onClick={()=>run(async()=>{setState(await call('GET',undefined,state.category));setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>}
         <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);setOpenPublished(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
     {state&&<nav aria-label="Categorías y torneos" className="mg-categories">
-      {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={busy} aria-pressed={!history&&c===state.category}
+      {(Object.keys(categories) as Category[]).map(c=><button key={c} disabled={busy} aria-pressed={!flash&&!history&&c===state.category}
         onClick={()=>run(()=>load(c))}>{categories[c]}<span>{state.draft.filled.includes(c)||pendingDraft(c)?(state.active[c]?'Publicado y borrador':'Borrador'):state.active[c]?'Publicado':'+ Crear'}</span></button>)}
+      <button disabled={busy} aria-pressed={flash} onClick={()=>{selectFlash(true);showHistory(false);advancedMode(false);setInfo('');setError('');}}>Torneo Relámpago<span>Parejas · Todos contra todos</span></button>
       <button aria-pressed={history} disabled={busy} onClick={()=>run(()=>load(state.category,true))}>{owner?'Torneos guardados':'Torneos publicados'}<span>{state.published.length+state.archives.filter(a=>!a.trash).length} en total{owner?' · Papelera':''}</span></button>
     </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
@@ -174,7 +183,7 @@ export default function Gestion(){
         Comunícaselo directamente. Vence en 10 minutos. Cuando te confirme la autorización, pulsa «Entrar» otra vez en este navegador. Evita el modo privado.
       </div>}
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:history?<Guardados owner={owner} published={state.published} archives={state.archives} busy={busy} manage={manage}
+    </form>:flash?<Relampago management/>:history?<Guardados owner={owner} published={state.published} archives={state.archives} busy={busy} manage={manage}
       open={category=>run(()=>load(category,false,true))}/>:!owner||!advanced?<Centro openPublished={openPublished} draft={state.draft} key={state.category+(state.id||'nuevo')} category={state.category} empty={!state.id}
       archive={()=>manage('archive')} history={()=>run(()=>load(state.category,true))}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
