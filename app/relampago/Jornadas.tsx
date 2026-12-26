@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import type {Book} from '../lib/gestion-model';
 import type {Match} from '../lib/competencia';
-import {keyOf,turn,type Lightning} from '../lib/relampago';
+import {keyOf,pairNumbers,turn,type Lightning} from '../lib/relampago';
 import {phaseOf,stageStyle} from '../lib/stageColors';
 import {Trophy,Layers} from 'lucide-react';
 
@@ -18,6 +18,7 @@ function info(c:Lightning,m:Match){
 type Props={book:Book;games:Match[];config:Lightning;open?:(m:Match,label:string)=>void};
 export default function Jornadas({book,games,config,open}:Props){
   const [view,filter]=useState('actual');
+  const numbers=pairNumbers(config);
   const blocks=new Map<string,Match[]>();
   for(const m of games){
     const {name}=info(config,m);
@@ -57,7 +58,7 @@ export default function Jornadas({book,games,config,open}:Props){
             </div>
             <div className="org-players">
               {[m.home,m.away].map((n,i)=><div key={i} className="org-side">
-                <strong>{n&&n===winner&&!m.absent&&<span className="rl-win">Ganó</span>}{n||(m.index===7?'Ganador semifinal '+(i+1):((i?4-(m.index-3):m.index-2)+'.º de la tabla'))}</strong>
+                <strong>{n&&<span className="rl-group-id">G{numbers.get(n)}</span>}{n&&n===winner&&!m.absent&&<span className="rl-win">Ganó</span>}{n||(m.index===7?'Ganador semifinal '+(i+1):((i?4-(m.index-3):m.index-2)+'.º de la tabla'))}</strong>
                 {m.goals?.[i]&&<span>Meta {m.goals[i]}</span>}
                 <b className={m.absent?'org-outcome':''}>{m.absent?m.absent.includes(i?'B':'A')?'Ausente':'Gana':m.scores[i]||'–'}</b>
               </div>)}

@@ -8,7 +8,7 @@ const require=createRequire(import.meta.url);
 require.extensions['.ts']=(mod,path)=>mod._compile(ts.transpileModule(readFileSync(path,'utf8'),{
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
 }).outputText,path);
-const {buildLightning,scoreLightning,updateLightning,swap,turn,pairGoal,blankPair}=require('../app/lib/relampago.ts');
+const {buildLightning,scoreLightning,updateLightning,swap,turn,pairTogether,pairNumbers,pairGoal,blankPair}=require('../app/lib/relampago.ts');
 const {matches,champion}=require('../app/lib/formato.ts');
 function create(n=8,tables=5){
   const pairs=Array.from({length:n},(_,i)=>{
@@ -96,4 +96,42 @@ test('Relámpago · en las otras mesas gana el mayor porcentaje de la meta',()=>
   e=play(e,m,[['9','16'],['10','17']]);
   assert.equal(e.book.RESULTADOS[m.index][10],m.home);
   assert.equal(e.book.RankingGrupos.find(r=>r[1]===m.home)[5],'2');
+});
+
+test('Relámpago · dos toques unen jugadores y conservan el resto de la lista',()=>{
+  const e=create();
+  const pairs=e.config.pairs;
+  pairs[0].group=23;
+  pairs[1].group=31;
+  pairs[2].goal=18;
+  const together=pairTogether(pairs,1,3);
+  assert.deepEqual(together[0],{a:pairs[1].b,b:pairs[0].b,goal:null,group:23});
+  assert.equal(pairGoal(together[0]),15);
+  assert.equal(pairGoal(together[1]),20);
+  assert.equal(together[2].goal,18);
+  assert.equal(new Set(together.flatMap(p=>[p.a,p.b])).size,16);
+  assert.equal(pairTogether(together,1,0),together);
+  together[0].goal=13;
+  const next=updateLightning(e,{...e.config,pairs:together});
+  const games=matches(next.book).filter(m=>m.stage==='Grupos');
+  assert.equal(games.length,28);
+  assert.equal(games[0].goals[0],'13');
+  assert.equal(pairNumbers(next.config).get(games[0].home),23);
+  const played=play({id:e.id,...next},games[0]);
+  const changes=structuredClone(next.config);
+  changes.pairs[0].group=41;
+  changes.pairs[0].goal=14;
+  const updated=updateLightning(played,changes);
+  assert.equal(pairNumbers(updated.config).get(games[0].home),41);
+  assert.equal(matches(updated.book)[0].goals[0],'13');
+  assert.deepEqual(updated.book.RESULTADOS[1],played.book.RESULTADOS[1]);
+});
+test('Relámpago · admite números anteriores implícitos y valida los manuales',()=>{
+  const e=create();
+  for(const p of e.config.pairs)delete p.group;
+  assert.deepEqual([...pairNumbers(e.config).values()],[1,2,3,4,5,6,7,8]);
+  for(const v of [0,-1,4.5,1000,2]){
+    e.config.pairs[0].group=v;
+    assert.throws(()=>buildLightning(e.config,e.id),/grupo/);
+  }
 });

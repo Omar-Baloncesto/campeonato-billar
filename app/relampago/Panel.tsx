@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react';
 import {Copy,ShieldCheck,Zap} from 'lucide-react';
 import {dateText,type Match} from '../lib/competencia';
 import {champion,matches,podium} from '../lib/formato';
-import {pairGoal,type Panel} from '../lib/relampago';
+import {pairGoal,pairNumbers,type Panel} from '../lib/relampago';
 import Editor from './Editor';
 import Jornadas from './Jornadas';
 import Marcador from './Marcador';
@@ -82,6 +82,7 @@ export default function Relampago({management=false}:{management?:boolean}){
   const admin=management&&!previous&&(role==='super'||role==='organizador');
   const scorer=!previous&&role!=='publico';
   const games=matches(book);
+  const numbers=pairNumbers(c);
   const completed=games.filter(m=>m.done).length;
   const ready=games.every(m=>m.stage!=='Grupos'||m.done);
   const winner=champion(book);
@@ -132,14 +133,14 @@ export default function Relampago({management=false}:{management?:boolean}){
     {ties&&<p className="rl-stop">Hay un empate que afecta a las semifinales. Revisa el promedio y las series en Clasificación antes de registrar los cruces.</p>}
     {tab==='Partidos'?<Jornadas key={data.id} book={book} config={c} games={games} open={scorer?(m,label)=>{warn('');select({m,label});}:undefined}/>:
     tab==='Parejas'?<section className="rl-editor-grid">
-      {c.pairs.map((p,i)=><div className="org-card" key={i}><div className="mg-top"><small>Pareja {i+1}</small><b>Meta {pairGoal(p)}</b></div>
+      {c.pairs.map((p,i)=><div className="org-card" key={i}><div className="mg-top"><small>Grupo {p.group??i+1}</small><b>Meta {pairGoal(p)}</b></div>
         {[p.a,p.b].map(player=><div className="org-side" key={player.name}><strong>{player.name}</strong><span>{player.level} · {player.goal}</span></div>)}
       </div>)}
     </section>:<section className="org-card">
       {ready&&book.RankingFinal[2]?.[1]&&<><h2>Eliminación</h2>{podium(book).map(([n,v],i)=><div className="org-line mg-top" key={n}><strong>{i+1}. {n}</strong><span>{v}</span></div>)}</>}
       <h2>Todos contra todos</h2><p>Victoria 2 puntos · Empate 1 · Derrota 0. En igualdad de puntos se compara el promedio y luego las series mayores.</p>
       {book.RankingGrupos.slice(2).filter(r=>r[1]).map((r,i)=><div key={r[1]} className={'rl-rank '+(i<4&&!r[12]&&completed?'rl-top':'')}>
-        <div><strong>{i+1}. {r[1]}</strong><div>{r[12]||(ready?i<4?'Semifinalista':'Fuera de semifinales':'Provisional')}{r[14]?' · '+r[14]:''}</div></div>
+        <div><strong>{i+1}. {r[1]}</strong><span> · G{numbers.get(r[1])}</span><div>{r[12]||(ready?i<4?'Semifinalista':'Fuera de semifinales':'Provisional')}{r[14]?' · '+r[14]:''}</div></div>
         <div><b>{r[5]} pts</b><div>{r[13]} jugadas · Prom. {r[10]||'—'} · Series {r[11]||'—'}</div></div>
       </div>)}
     </section>}

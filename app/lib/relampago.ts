@@ -5,7 +5,7 @@ import { sections, type Book } from './gestion-model';
 import { setPairGoal } from './metas';
 
 export type Player = { name:string; level:'Primera'|'Segunda'; goal:number };
-export type Pair = { a:Player; b:Player; goal:number|null };
+export type Pair = { group?:number; a:Player; b:Player; goal:number|null };
 export type Lightning = {
   title:string; day:string; time:string; tables:number;
   pairs:Pair[];
@@ -23,7 +23,16 @@ export const blankPair = ():Pair=>({a:{name:'',level:'Primera',goal:20},b:{name:
 export function swap(pairs:Pair[],from:number,to:number){
   const players=pairs.flatMap(p=>[p.a,p.b]);
   [players[from],players[to]]=[players[to],players[from]];
-  return pairs.map((p,i)=>[from>>1,to>>1].includes(i)?{a:players[2*i],b:players[2*i+1],goal:null}:p);
+  return pairs.map((p,i)=>[from>>1,to>>1].includes(i)?{...p,a:players[2*i],b:players[2*i+1],goal:null}:p);
+}
+
+// El número identifica a la pareja. Los cruces siguen siendo todos contra todos.
+export function pairNumbers(c:Lightning){
+  return new Map(c.pairs.map((p,i)=>[p.a.name+' / '+p.b.name,p.group??i+1]));
+}
+export function pairTogether(pairs:Pair[],first:number,second:number){
+  if(Math.floor(first/2)===Math.floor(second/2))return pairs;
+  return swap(pairs,first^1,second);
 }
 
 // Las partidas de una tanda se detienen juntas, sin duración predeterminada.
@@ -49,9 +58,14 @@ export function buildLightning(raw:Lightning,id:string){
     if(level!=='Primera'&&level!=='Segunda')throw Error('Selecciona la categoría de cada jugador.');
     return {name:name.trim(),level,goal};
   };
-  const pairs=raw.pairs.map(({a,b,goal})=>{
+  const numbers=new Set<number>();
+  const pairs=raw.pairs.map(({a,b,goal,group},i)=>{
+    const number=group??i+1;
+    integer(number,1,999,'El número de grupo');
+    if(numbers.has(number))throw Error('El grupo '+number+' está repetido. Usa un número diferente para cada pareja.');
+    numbers.add(number);
     if(goal!==null)integer(goal,1,999,'La meta de pareja');
-    return {a:player(a),b:player(b),goal};
+    return {a:player(a),b:player(b),goal,group:number};
   });
   const config:Lightning={title:raw.title.trim(),day,time,tables,pairs};
   const book:Book=Object.fromEntries(Object.entries(sections).map(([name,s])=>[name,Array.from({length:s.header},()=>[])]));
@@ -87,7 +101,7 @@ export function updateLightning(current:Edition,raw:Lightning){
   const {pairs:updated,...rest}=next.config;
   if(Object.keys(settings).some(k=>settings[k as keyof typeof settings]!==rest[k as keyof typeof settings])||
     pairs.length!==updated.length||pairs.some((p,i)=>p.a.name!==updated[i].a.name||p.b.name!==updated[i].b.name))
-    throw Error('Ya hay resultados. Solo se pueden modificar categorías y metas para las partidas pendientes.');
+    throw Error('Ya hay resultados. Se conservan las parejas. Puedes cambiar su número y ajustar las metas pendientes.');
   const book=structuredClone(current.book);
   updated.forEach(p=>setPairGoal(book,p.a.name+' / '+p.b.name,p.a.level,p.b.level,pairGoal(p)));
   return {config:next.config,book};
