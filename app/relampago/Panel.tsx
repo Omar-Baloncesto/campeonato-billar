@@ -88,7 +88,7 @@ export default function Relampago({management=false}:{management?:boolean}){
   const winner=champion(book);
   const ties=ready&&!games.some(m=>m.stage!=='Grupos'&&m.done)&&book.RankingGrupos.slice(2,6).some(r=>r[14]);
   const changeEdition=(id:string)=>{history(id);notify('');set(undefined);warn('');show('');view('Partidos');enter(false);};
-  if(edit)return <div className="org rl"><Editor initial={c} fresh={edit==='new'} started={edit==='setup'&&completed>0}
+  if(edit)return <div className="org rl"><Editor initial={c} rosterOnly={role==='anotador'} fresh={edit==='new'} started={edit==='setup'&&completed>0}
     busy={busy} error={error} cancel={()=>{change(undefined);warn('');}} publish={config=>send(edit,{config})}/></div>;
   return <div className="org rl">
     <section className="org-card org-cover">
@@ -96,9 +96,10 @@ export default function Relampago({management=false}:{management?:boolean}){
         <div><small><Zap size={14}/> Torneo Relámpago · {previous?'Historial':winner?'Finalizado':ready?'Eliminación':'Todos contra todos'}</small>
           <h2>{c.title}</h2></div>
         <div className="mg-actions">
-          {previous?<button onClick={()=>changeEdition('')}>Volver al actual</button>:admin?<><button onClick={()=>{warn('');change('new');}}>+ Nuevo relámpago</button>
-            <button className="mg-main" onClick={()=>{warn('');change('setup');}}>Editar parejas y metas</button></>:role==='publico'?
-            <button onClick={()=>{enter(!login);warn('');}}>Ingresar código</button>:role==='anotador'?<strong>Acceso de anotador</strong>:<a href="/gestion?relampago=1">Administrar torneo</a>}
+          {previous?<button onClick={()=>changeEdition('')}>Volver al actual</button>:scorer?<>
+            {admin?<button onClick={()=>{warn('');change('new');}}>+ Nuevo relámpago</button>:role==='anotador'?<strong>Acceso de anotador</strong>:<a href="/gestion?relampago=1">Administrar torneo</a>}
+            <button className="mg-main" onClick={()=>{warn('');change('setup');}}>Editar parejas y metas</button></>:
+            <button onClick={()=>{enter(!login);warn('');}}>Ingresar código</button>}
         </div>
       </div>
       <div className="mg-top"><strong>{dateText(c.day)} · {c.time} · {c.pairs.length} parejas · {c.tables} mesas</strong><b>{completed} de {games.length} partidas</b></div>
@@ -117,8 +118,8 @@ export default function Relampago({management=false}:{management?:boolean}){
             <button disabled={busy} onClick={()=>{if(codeStatus==='inactivo'||confirm('El código nuevo invalida el anterior y cierra el acceso del anotador. ¿Continuar?'))send('issue');}}>Generar código de anotador</button>
           </div>
         </div>
-        {codeStatus==='activo'&&<p>Puedes registrar y editar marcadores al mismo tiempo que el anotador. Si ambos modifican la misma partida, se pedirá revisar el cambio.</p>}
-        {invite&&<><p>Envíalo en privado. Caduca en 60 minutos y solo funciona en el primer navegador que lo active. Permite registrar y corregir marcadores de esta edición durante 16 horas.</p>
+        {codeStatus==='activo'&&<p>El anotador puede editar parejas antes del primer resultado y ajustar números de grupo y metas pendientes. Ambos pueden registrar y corregir marcadores. Si ambos modifican la misma partida, se pedirá revisar el cambio.</p>}
+        {invite&&<><p>Envíalo en privado. Caduca en 60 minutos y solo funciona en el primer navegador que lo active. Durante 16 horas permite editar parejas antes del primer resultado, ajustar grupos y metas y registrar o corregir marcadores de esta edición.</p>
           <div className="rl-login"><label>Código de un solo uso<input readOnly value={invite} onFocus={e=>e.target.select()}/></label>
           <button onClick={async()=>{try{await navigator.clipboard.writeText('Torneo Relámpago · '+c.title+'\n'+location.origin+'/relampago\nPulsa «Ingresar código» y pega este código de un solo uso\n'+invite);copy(true);}catch{warn('Selecciona el código y cópialo manualmente. El enlace es '+location.origin+'/relampago');}}}><Copy size={16}/>{copied?'Copiado':'Copiar código y enlace'}</button>
           <button onClick={()=>show('')}>Ocultar</button></div></>}

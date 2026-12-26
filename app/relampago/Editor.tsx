@@ -4,10 +4,10 @@ import {Check, Pencil, Plus, Shuffle, Undo2, Users} from 'lucide-react';
 import {blankPair, pairGoal, pairTogether, swap, type Lightning, type Pair, type Player} from '../lib/relampago';
 import {norm,unique} from '../lib/competencia';
 
-type Props={initial:Lightning;fresh:boolean;started:boolean;busy:boolean;error:string;cancel:()=>void;publish:(config:Lightning)=>void};
+type Props={initial:Lightning;rosterOnly:boolean;fresh:boolean;started:boolean;busy:boolean;error:string;cancel:()=>void;publish:(config:Lightning)=>void};
 const numbered=(pairs:Pair[])=>pairs.map((p,i)=>({...p,group:p.group??i+1}));
 
-export default function Editor({initial,fresh,started,busy,error,cancel,publish}:Props){
+export default function Editor({initial,rosterOnly,fresh,started,busy,error,cancel,publish}:Props){
   const [s,set]=useState<Lightning>(()=>fresh?{...initial,title:'',day:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota'}).format(new Date()),pairs:numbered(Array.from({length:4},blankPair))}:{...initial,pairs:numbered(initial.pairs)});
   const [list,type]=useState('');
   const [warning,warn]=useState('');
@@ -97,7 +97,7 @@ export default function Editor({initial,fresh,started,busy,error,cancel,publish}
       </section>:<>
       <details open={fresh}>
         <summary>{fresh?'Datos del torneo':s.title+' · '+s.tables+' mesas'}</summary>
-        <fieldset disabled={started}>
+        <fieldset disabled={started||rosterOnly}>
           <label>Nombre del torneo<input required maxLength={90} value={s.title} onChange={e=>update({title:e.target.value})}/></label>
           <div className="org-grid">
             <label>Fecha<input type="date" value={s.day} required onChange={e=>update({day:e.target.value})}/></label>

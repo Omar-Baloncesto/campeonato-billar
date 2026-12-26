@@ -53,7 +53,7 @@ export async function POST(r:NextRequest){
       if(!await call(r,action,{id,invite:code?digest(code):null}))return conflict();
       return json({ok:true,code});
     }
-    if(current.role==='publico'||(current.role==='anotador'&&action!=='score'))
+    if(current.role==='publico'||(current.role==='anotador'&&action!=='score'&&action!=='setup'))
       return fail('No tienes permiso para realizar esta operación.',403);
     if(action==='score'){
       // Si otra mesa guardó primero, recalcular sobre el libro más reciente.
@@ -76,6 +76,8 @@ export async function POST(r:NextRequest){
       return conflict();
     }
     if(current.revision!==revision)return conflict();
+    if(current.role==='anotador'&&(['title','day','time','tables'] as const).some(key=>body.config?.[key]!==current.config[key]))
+      return fail('El anotador puede editar las parejas, sus grupos y metas, y los marcadores de esta edición.',403);
     const newId=randomUUID();
     let data;
     try{
