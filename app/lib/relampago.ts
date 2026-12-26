@@ -2,6 +2,7 @@ import { dateText, integer, normalizeRows, pairLevels, validHour, type Result } 
 import { start, matches, result, sync } from './formato';
 import { groups } from './recalcular';
 import { sections, type Book } from './gestion-model';
+import { drawOf, updateDraw } from './cruces-relampago';
 import { setPairGoal } from './metas';
 
 export type Player = { name:string; level:'Primera'|'Segunda'; goal:number };
@@ -96,7 +97,11 @@ export function buildLightning(raw:Lightning,id:string){
 
 export function updateLightning(current:Edition,raw:Lightning){
   const next=buildLightning(raw,current.id);
-  if(!matches(current.book).some(m=>m.done))return next;
+  if(!matches(current.book).some(m=>m.done)){
+    if(current.config.pairs.length!==next.config.pairs.length)return next;
+    // Un cambio de meta o de nombres conserva el calendario de cada posición.
+    return updateDraw({...current,...next},drawOf(current.book));
+  }
   const {pairs,...settings}=current.config;
   const {pairs:updated,...rest}=next.config;
   if(Object.keys(settings).some(k=>settings[k as keyof typeof settings]!==rest[k as keyof typeof settings])||

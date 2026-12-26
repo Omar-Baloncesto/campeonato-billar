@@ -15,8 +15,8 @@ function info(c:Lightning,m:Match){
   const number=Number(m.label.split(' · ')[1]);
   return {color:m.label,table:Math.min(c.tables,number),name:semi?'Semifinales'+(c.tables===1?' · '+number:''):phaseOf(m.label)};
 }
-type Props={book:Book;games:Match[];config:Lightning;open?:(m:Match,label:string)=>void};
-export default function Jornadas({book,games,config,open}:Props){
+type Props={book:Book;games:Match[];config:Lightning;editRound?:(round:number)=>void;open?:(m:Match,label:string)=>void};
+export default function Jornadas({book,games,config,open,editRound}:Props){
   const [view,filter]=useState('actual');
   const numbers=pairNumbers(config);
   const blocks=new Map<string,Match[]>();
@@ -42,7 +42,9 @@ export default function Jornadas({book,games,config,open}:Props){
       const remaining=games.filter(m=>!m.done).length;
       const stop=games.find(m=>m.done&&!m.absent&&m.scores.some((v,i)=>+v===Number(m.goals?.[i])));
       return <div key={name} className="rl-round">
-        <div className="mg-top"><h3>{name}</h3><span>{games[0].time&&games[0].time+' · '}{games.length-remaining} de {games.length}</span></div>
+        <div className="mg-top"><h3>{name}</h3>
+          {editRound&&remaining>0&&typeof first.color==='number'&&<button onClick={()=>editRound(turn(config,games[0].index).round)}>Editar cruces</button>}
+          <span>{games[0].time&&games[0].time+' · '}{games.length-remaining} de {games.length}</span></div>
         {open&&!stop&&remaining>0&&games.length>1&&!games[0].blocked&&<p>Anota primero la mesa que alcanzó la meta. Luego registra el marcador de cada una de las demás mesas al corte.</p>}
         {stop&&remaining>0&&<p className="rl-stop" role="status">Meta alcanzada en la mesa {info(config,stop).table}. Se detiene toda la tanda. {open?'Registra los demás marcadores al corte.':''}</p>}
         {games.map(m=>{

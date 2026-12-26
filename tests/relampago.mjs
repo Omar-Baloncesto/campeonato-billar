@@ -135,3 +135,53 @@ test('Relámpago · admite números anteriores implícitos y valida los manuales
     assert.throws(()=>buildLightning(e.config,e.id),/grupo/);
   }
 });
+
+const {drawOf,fixedGames,face,completeDraw,updateDraw,checkDraw}=require('../app/lib/cruces-relampago.ts');
+test('Cruces · los 28 enfrentamientos se pueden elegir en cada jornada',()=>{
+  const e=create(),draw=drawOf(e.book);
+  for(let r=0;r<7;r++)for(let a=0;a<8;a++)for(let b=a+1;b<8;b++){
+    const rows=completeDraw(draw,r,face(draw[r],a,b),new Set());
+    assert.equal(rows[r][a^1],draw[r][b]);
+    checkDraw(draw,rows,new Set());
+  }
+});
+for(const n of [5,8,9,12,22])test('Cruces · calendario, metas y partidas para '+n+' parejas',()=>{
+  const e=create(n,2);
+  e.config.pairs.forEach((p,i)=>p.goal=i+10);
+  const start={id:e.id,...buildLightning(e.config,e.id)};
+  const before=drawOf(start.book);
+  const rows=completeDraw(before,0,face(before[0],0,n%2?n-1:2),new Set());
+  const updated={id:e.id,...updateDraw(start,rows)};
+  assert.deepEqual(drawOf(updated.book),rows);
+  for(const m of matches(updated.book).filter(m=>m.stage==='Grupos')){
+    const f=updated.book.FIXTURE_GRUPOS[m.index];
+    assert.deepEqual(f.slice(2,6),[m.home,m.goals[0],m.away,m.goals[1]]);
+    assert.deepEqual(updated.book.Calendario[m.index+2].slice(5,9),f.slice(2,6));
+    assert.deepEqual(f.slice(6),start.book.FIXTURE_GRUPOS[m.index].slice(6));
+    for(const [i,name] of [m.home,m.away].entries())assert.equal(m.goals[i],updated.book['Base de Datos'].find(r=>r[1]===name)[4]);
+  }
+  updated.config.pairs[1].goal=21;
+  assert.deepEqual(drawOf(updateLightning(updated,updated.config).book),rows);
+});
+test('Cruces · no se mueven resultados ni W.O. y se llega al campeón',()=>{
+  let e=create();
+  const games=matches(e.book);
+  e=play(e,games[0]);e=play(e,games[1],undefined,'A');
+  const fixed=fixedGames(e.book);
+  const before=drawOf(e.book);
+  const bad=completeDraw(before,0,face(before[0],0,2),new Set());
+  assert.throws(()=>updateDraw(e,bad),/resultado/);
+  const rows=completeDraw(before,0,face(before[0],4,6),fixed);
+  const changed=updateDraw(e,rows);
+  assert.deepEqual(changed.book.RESULTADOS.slice(1,3),e.book.RESULTADOS.slice(1,3));
+  e={id:e.id,...changed};
+  for(const m of matches(e.book).filter(m=>!m.done))e=play(e,m);
+  assert.ok(champion(e.book));
+});
+test('Cruces · rechaza calendarios incompletos o repetidos',()=>{
+  const e=create(),draw=drawOf(e.book);
+  assert.throws(()=>updateDraw(e,draw.slice(1)));
+  assert.throws(()=>updateDraw(e,[draw[1],...draw.slice(1)]));
+  draw[0][2]=draw[0][0];
+  assert.throws(()=>updateDraw(e,draw));
+});
