@@ -116,6 +116,7 @@ export default function Relampago({management=false}:{management?:boolean}){
             <button disabled={busy} onClick={()=>{if(codeStatus==='inactivo'||confirm('El código nuevo invalida el anterior y cierra el acceso del anotador. ¿Continuar?'))send('issue');}}>Generar código de anotador</button>
           </div>
         </div>
+        {codeStatus==='activo'&&<p>Puedes registrar y editar marcadores al mismo tiempo que el anotador. Si ambos modifican la misma partida, se pedirá revisar el cambio.</p>}
         {invite&&<><p>Envíalo en privado. Caduca en 60 minutos y solo funciona en el primer navegador que lo active. Permite registrar y corregir marcadores de esta edición durante 16 horas.</p>
           <div className="rl-login"><label>Código de un solo uso<input readOnly value={invite} onFocus={e=>e.target.select()}/></label>
           <button onClick={async()=>{try{await navigator.clipboard.writeText('Torneo Relámpago · '+c.title+'\n'+location.origin+'/relampago\nPulsa «Ingresar código» y pega este código de un solo uso\n'+invite);copy(true);}catch{warn('Selecciona el código y cópialo manualmente. El enlace es '+location.origin+'/relampago');}}}><Copy size={16}/>{copied?'Copiado':'Copiar código y enlace'}</button>
@@ -145,6 +146,6 @@ export default function Relampago({management=false}:{management?:boolean}){
     {data.history.length>0&&<details className="org-card"><summary>Historial de relámpagos · {data.history.length}</summary>
       {data.history.map(h=><div className="mg-top org-line" key={h.id}><strong>{h.title} · {dateText(h.day)}</strong><button onClick={()=>changeEdition(h.id)}>Consultar</button></div>)}
     </details>}
-    {game&&<Marcador game={game.m} label={game.label} busy={busy} error={error} close={()=>{warn('');select(undefined);}} save={result=>send('score',{result})}/>}
+    {game&&<Marcador game={game.m} label={game.label} busy={busy} error={error} close={()=>{warn('');select(undefined);}} save={result=>send('score',{result,before:game.m})}/>}
   </div>;
 }

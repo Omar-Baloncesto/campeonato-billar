@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import { matches } from '../../lib/formato';
 import { type NextRequest } from 'next/server';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fail, json, sameOrigin, sessionProof } from '../gestion/acceso';
@@ -43,7 +45,7 @@ export async function POST(r:NextRequest){
       response.cookies.set(cookie(r),token,{httpOnly:true,secure:secure(r),sameSite:'strict',path:'/',maxAge:16*3600});
       return response;
     }
-    const current=await read(r);
+    let current=await read(r);
     if(!current||current.id!==id)return conflict();
     if(action==='issue'||action==='revoke'){
       if(current.role!=='super')return fail('Solo el superadministrador gestiona el código.',403);
@@ -53,12 +55,31 @@ export async function POST(r:NextRequest){
     }
     if(current.role==='publico'||(current.role==='anotador'&&action!=='score'))
       return fail('No tienes permiso para realizar esta operación.',403);
+    if(action==='score'){
+      // Si otra mesa guardó primero, recalcular sobre el libro más reciente.
+      // La versión se comprueba de nuevo bajo bloqueo en la base de datos.
+      for(let attempt=0;attempt<3;attempt++){
+        if(!current||current.id!==id)return conflict();
+        if(current.role==='publico')return fail('El acceso para anotar ya no está activo.',403);
+        if(body.before){
+          const game=matches(current.book).find(m=>m.stage===body.result?.stage&&m.index===body.result?.index);
+          if(!game||!isDeepStrictEqual(game,body.before))
+            return fail('Esta partida cambió mientras la editabas. Cierra el marcador y vuelve a abrirlo para revisar los cambios.',409);
+        }else if(current.revision!==revision)return conflict();
+        let data;
+        try{data=scoreLightning(current,body.result);}
+        catch(e){return fail(e instanceof Error&&e.constructor===Error?e.message:'Revisa el marcador.');}
+        if(await call(r,action,{id,revision:current.revision,data}))return json({ok:true});
+        if(!body.before||attempt===2)break;
+        current=await read(r);
+      }
+      return conflict();
+    }
     if(current.revision!==revision)return conflict();
     const newId=randomUUID();
     let data;
     try{
-      if(action==='score')data=scoreLightning(current,body.result);
-      else if(action==='new')data=buildLightning(body.config,newId);
+      if(action==='new')data=buildLightning(body.config,newId);
       else if(action==='setup')data=updateLightning(current,body.config);
       else return fail('Operación desconocida.');
     }catch(e){return fail(e instanceof Error&&e.constructor===Error?e.message:'Revisa los datos del torneo.');}
