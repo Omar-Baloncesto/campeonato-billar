@@ -3,6 +3,22 @@
 .rl svg{display:inline-block;vertical-align:middle}
 .rl .org-cover small{color:var(--accent)}
 .rl .rl-rule{color:var(--m-muted);font-size:14px}
+.rl-champions{display:grid;grid-template-columns:1fr 1fr;margin:0;border-radius:15px;overflow:hidden;background:linear-gradient(125deg,#106044,#052e28 85%);color:white}
+.rl-champions a{display:block;position:relative;min-height:clamp(230px,27vw,360px);cursor:zoom-in}
+.rl-champions a:focus-visible{outline:3px solid #ffd375;outline-offset:-4px;isolation:isolate}
+.rl-champions img{object-fit:cover;object-position:center 12%;z-index:0}
+.rl-champions a svg{position:absolute;right:12px;bottom:12px;padding:8px;background:#061d1cc9;color:white;border-radius:50%}
+.rl-champions figcaption{align-self:center;padding:clamp(24px,4vw,60px)}
+.management .rl-champions h2{display:flex;align-items:center;gap:10px;font-size:clamp(13px,1.2vw,17px);letter-spacing:.15em;text-transform:uppercase;color:#ffda86;margin:0 0 16px}
+.rl-champions h2::after{content:'';width:clamp(30px,6vw,88px);height:1px;background:currentColor;opacity:.6}
+.rl-champions strong{display:block;letter-spacing:-.035em;font-size:clamp(23px,3.3vw,46px);font-weight:750;line-height:1.2}
+@media(max-width:640px){
+  .rl-champions{grid-template-columns:1fr}
+  .rl-champions a{aspect-ratio:4/3;min-height:0;width:100%}
+  .rl-champions figcaption{padding:18px 20px 22px}
+  .management .rl-champions h2{margin-bottom:10px}
+  .rl-champions strong{font-size:clamp(21px,6.7vw,32px)}
+}
 .rl .rl-access{border-top:1px solid var(--m-line);padding-top:14px}
 .rl .rl-login{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}
 .rl .rl-login label{flex:1 1 270px}

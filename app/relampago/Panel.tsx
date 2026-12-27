@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Copy,ShieldCheck,Zap} from 'lucide-react';
+import Image from 'next/image';
+import {Copy,Expand,ShieldCheck,Trophy,Zap} from 'lucide-react';
 import {dateText,type Match} from '../lib/competencia';
 import {champion,matches,podium} from '../lib/formato';
 import {pairGoal,pairNumbers,type Panel} from '../lib/relampago';
@@ -12,6 +13,29 @@ import '../gestion/centro.css';
 import './relampago.css';
 
 const path='/api/relampago';
+const championsPhoto={
+  edition:'4d5933fb-e22c-419b-bb99-2806dbf251c2',
+  names:['César Contreras','Eugenio Sánchez'],
+  src:'/campeones-relampago-2026-12-26.jpg'
+};
+function Champions({edition,winner}:{edition:string;winner:string}){
+  const {names,src}=championsPhoto;
+  const normalize=(name:string)=>name.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toUpperCase();
+  const players=winner.split('/').map(normalize);
+  if(edition!==championsPhoto.edition||!names.every(name=>players.includes(normalize(name))))
+    return <h2>Campeones · {winner}</h2>;
+  return <figure className="rl-champions">
+    <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Ver foto completa de los campeones en otra pestaña">
+      <Image src={src} alt={names.join(' y ')+' con sus tacos de billar'} fill
+        sizes="(max-width: 640px) 94vw, (max-width: 1340px) 46vw, 600px"/>
+      <Expand size={34} aria-hidden="true"/>
+    </a>
+    <figcaption>
+      <h2><Trophy size={24} aria-hidden="true"/> Campeones</h2>
+      {names.map(name=><strong key={name}>{name}</strong>)}
+    </figcaption>
+  </figure>;
+}
 async function request<T>(body?:object,previous=''):Promise<T>{
   const response=await fetch(path+(previous?'?id='+encodeURIComponent(previous):''),{
     method:body?'POST':'GET',cache:'no-store',headers:{'X-Gestion':'1','Content-Type':'application/json'},
@@ -107,7 +131,7 @@ export default function Relampago({management=false}:{management?:boolean}){
       </div>
       <div className="mg-top"><strong>{dateText(c.day)} · {c.time} · {c.pairs.length} parejas · {c.tables} mesas</strong><b>{completed} de {games.length} partidas</b></div>
       <progress max={games.length||1} value={completed} aria-label="Partidas resueltas"/>
-      {winner&&<h2>Campeones · {winner}</h2>}
+      {winner&&<Champions edition={data.id} winner={winner}/>}
       <div className="rl-rule">En cuanto una pareja alcanza su meta, se detienen todas las partidas de esa tanda. Cada mesa conserva el marcador al corte. Las cuatro mejores parejas pasan a semifinales (1.ª contra 4.ª y 2.ª contra 3.ª). Las ganadoras juegan la final.</div>
       {login&&role==='publico'&&<form className="rl-login" onSubmit={e=>{e.preventDefault();send('join',{code:new FormData(e.currentTarget).get('code')});}}>
         <label>Código de anotador<input name="code" autoComplete="off" type="password" required placeholder="REL-…"/></label>
