@@ -119,3 +119,9 @@ main:has(.rl-editor) ~ button[aria-label="Volver arriba"]{display:none}
 .rl .rl-outcomes{grid-template-columns:1fr 1fr}
 .rl .rl-absent button{min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .rl dialog fieldset[hidden]{display:none}
+
+.rl .rl-jump{display:grid;gap:9px;margin-top:14px;font-size:14px}
+.rl .rl-jump>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,92px),1fr));gap:6px}
+.rl .rl-jump button{min-width:0;min-height:42px;font-size:13px;line-height:1.25;padding:6px 4px;white-space:normal;overflow-wrap:anywhere}
+.rl .rl-jump>button{color:var(--accent)}
+.rl .org-game>small{grid-column:1/-1}

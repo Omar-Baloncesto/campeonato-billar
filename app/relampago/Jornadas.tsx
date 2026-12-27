@@ -36,6 +36,14 @@ export default function Jornadas({book,games,config,open,editRound}:Props){
         {entries.map(([name])=><option key={name}>{name}</option>)}
       </select>
     </div>
+    {open&&<div className="rl-jump" role="group" aria-label="Editar marcadores por jornada">
+      <strong>Editar marcadores y W.O.</strong>
+      <div>
+        {entries.map(([name])=><button type="button" key={name} aria-pressed={selected===name}
+          onClick={()=>filter(name===current?'actual':name)}>{name}</button>)}
+      </div>
+      {view!=='actual'&&current&&<button type="button" onClick={()=>filter('actual')}>Volver a la jornada en curso · {current}</button>}
+    </div>}
     {entries.map(([name,games])=>{
       if(selected!=='todas'&&name!==selected)return null;
       const first=info(config,games[0]);
@@ -65,9 +73,10 @@ export default function Jornadas({book,games,config,open,editRound}:Props){
                 <b className={m.absent?'org-outcome':''}>{m.absent?m.absent.includes(i?'B':'A')?'Ausente':'Gana':m.scores[i]||'–'}</b>
               </div>)}
             </div>
+            {open&&m.automatic&&<small>Para cambiar este W.O. general, corrige las ausencias originales en sus jornadas.</small>}
             {open&&!m.blocked&&!m.automatic&&<div className="rl-mark-actions">
               <button type="button" onClick={()=>open(m,label)}>{m.done?'Editar':'Registrar'}</button>
-              {!m.done&&<button type="button" onClick={()=>open(m,label,true)}>W.O.</button>}
+              <button type="button" onClick={()=>open(m,label,true)}>W.O.</button>
             </div>}
           </article>;
         })}

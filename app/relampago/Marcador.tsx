@@ -11,6 +11,7 @@ export default function Marcador({book,quick,game:m,label,busy,error,close,save}
   const [absent,change]=useState(m.absent||'');
   const [wo,mode]=useState(quick||!!m.absent);
   const group=m.stage==='Grupos';
+  const previous=m.absent?(m.absent==='AB'?'Doble W.O.':'W.O. por ausencia de '+(m.absent==='A'?m.home:m.away)):m.scores.join(' – ');
   const out=excluded(book);
   const repeated=group&&absent?[...excluded(book,{index:m.index,absent})].filter(n=>!out.has(n)):[];
   const warning=repeated.length?'Segunda ausencia de '+repeated.join(' y ')+'. Se aplica W.O. general y se recalcula la clasificación. Se conservan las actas originales.':'';
@@ -18,7 +19,7 @@ export default function Marcador({book,quick,game:m,label,busy,error,close,save}
   function result(data:FormData,clear=false){
     if(!clear){
       if(wo&&!absent)return;
-      const replace=m.done&&absent!==(m.absent||'')?'Se reemplazará el resultado guardado de esta partida.':'';
+      const replace=m.done&&absent!==(m.absent||'')?label+' · Se reemplazará el resultado guardado ('+previous+').':'';
       if((replace||warning)&&!confirm([replace,warning,'¿Confirmas el cambio?'].filter(Boolean).join('\n')))return;
     }
     const value=(k:string)=>clear||absent?'':String(data.get(k)||'').trim();
@@ -30,6 +31,7 @@ export default function Marcador({book,quick,game:m,label,busy,error,close,save}
     <form onSubmit={e=>{e.preventDefault();result(new FormData(e.currentTarget));}}>
       <div className="mg-top"><h2>{label}</h2><button type="button" disabled={busy} onClick={close}>Cerrar</button></div>
       <fieldset disabled={busy}>
+        {m.done&&<p>Resultado guardado · <strong>{previous}</strong></p>}
         <div className="rl-outcomes" role="group" aria-label="Tipo de resultado">
           <button type="button" aria-pressed={!wo} onClick={()=>{mode(false);change('');}}>Partida jugada</button>
           <button type="button" aria-pressed={wo} onClick={()=>mode(true)}>W.O.</button>
