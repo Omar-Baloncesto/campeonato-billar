@@ -31,7 +31,7 @@ export default function Relampago({management=false}:{management?:boolean}){
   const [busy,wait]=useState(false);
   const [edit,change]=useState<'setup'|'new'>();
   const [round,editRound]=useState<number>();
-  const [game,select]=useState<{m:Match;label:string}>();
+  const [game,select]=useState<{m:Match;label:string;quick?:boolean}>();
   const [invite,show]=useState('');
   const [login,enter]=useState(false);
   const [tab,view]=useState('Partidos');
@@ -53,7 +53,7 @@ export default function Relampago({management=false}:{management?:boolean}){
       finally{pending=false;}
     }
     refresh();
-    const timer=setInterval(refresh,15000);
+    const timer=setInterval(refresh,previous?15000:5000);
     window.addEventListener('focus',refresh);
     return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[previous,busy,game,edit,round]);
@@ -135,7 +135,7 @@ export default function Relampago({management=false}:{management?:boolean}){
       {['Partidos','Clasificación','Parejas'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>view(t)}>{t}</button>)}
     </nav>
     {ties&&<p className="rl-stop">Hay un empate que afecta a las semifinales. Revisa el promedio y las series en Clasificación antes de registrar los cruces.</p>}
-    {tab==='Partidos'?<Jornadas key={data.id} book={book} config={c} games={games} editRound={scorer?r=>{warn('');editRound(r);}:undefined} open={scorer?(m,label)=>{warn('');select({m,label});}:undefined}/>:
+    {tab==='Partidos'?<Jornadas key={data.id} book={book} config={c} games={games} editRound={scorer?r=>{warn('');editRound(r);}:undefined} open={scorer?(m,label,quick)=>{warn('');select({m,label,quick});}:undefined}/>:
     tab==='Parejas'?<section className="rl-editor-grid">
       {c.pairs.map((p,i)=><div className="org-card" key={i}><div className="mg-top"><small>Grupo {p.group??i+1}</small><b>Meta {pairGoal(p)}</b></div>
         {[p.a,p.b].map(player=><div className="org-side" key={player.name}><strong>{player.name}</strong><span>{player.level} · {player.goal}</span></div>)}
@@ -152,6 +152,6 @@ export default function Relampago({management=false}:{management?:boolean}){
       {data.history.map(h=><div className="mg-top org-line" key={h.id}><strong>{h.title} · {dateText(h.day)}</strong><button onClick={()=>changeEdition(h.id)}>Consultar</button></div>)}
     </details>}
     {round&&<Cruces data={data} round={round} busy={busy} error={error} close={()=>{warn('');editRound(undefined);}} save={rows=>send('draw',{rows})}/>}
-    {game&&<Marcador game={game.m} label={game.label} busy={busy} error={error} close={()=>{warn('');select(undefined);}} save={result=>send('score',{result,before:game.m})}/>}
+    {game&&<Marcador book={book} quick={game.quick} game={game.m} label={game.label} busy={busy} error={error} close={()=>{warn('');select(undefined);}} save={result=>send('score',{result,before:game.m})}/>}
   </div>;
 }

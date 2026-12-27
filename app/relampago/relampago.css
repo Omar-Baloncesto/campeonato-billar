@@ -112,3 +112,10 @@ main:has(.rl-editor) ~ button[aria-label="Volver arriba"]{display:none}
  .rl .rl-draw .mg-top button{font-size:12px;padding-inline:8px}
  .rl .rl-draw h2{font-size:17px}
 }
+
+.rl .rl-mark-actions{display:flex;gap:6px}
+.rl .org-game .rl-mark-actions button{flex:1;min-width:68px;width:auto;min-height:42px}
+.rl .rl-outcomes,.rl .rl-absent{display:grid;gap:8px;margin-block:14px}
+.rl .rl-outcomes{grid-template-columns:1fr 1fr}
+.rl .rl-absent button{min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.rl dialog fieldset[hidden]{display:none}

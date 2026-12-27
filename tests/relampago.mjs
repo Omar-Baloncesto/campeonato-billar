@@ -185,3 +185,31 @@ test('Cruces · rechaza calendarios incompletos o repetidos',()=>{
   draw[0][2]=draw[0][0];
   assert.throws(()=>updateDraw(e,draw));
 });
+
+test('Relámpago · ausencia sin marcador preserva las actas y solo puntúa a la pareja presente',()=>{
+  let e=create();
+  const games=matches(e.book);
+  for(const m of games.slice(0,16))e=play(e,m);
+  const m=games[16];
+  for(const code of ['A','B','AB']){
+    const next=play(e,m,[['',''],['','']],code);
+    assert.deepEqual(next.book.RESULTADOS.slice(1,17),e.book.RESULTADOS.slice(1,17));
+    assert.equal(matches(next.book)[16].absent,code);
+    for(const [name,side] of [[m.home,'A'],[m.away,'B']]){
+      const row=t=>t.book.RankingGrupos.slice(2).find(r=>r[1]===name);
+      assert.equal(+row(next)[5]-Number(row(e)[5]),code.includes(side)?0:2);
+      assert.deepEqual(row(next).slice(8,10),row(e).slice(8,10));
+    }
+  }
+});
+test('Relámpago · W.O. en semifinal y final clasifica a la pareja presente',()=>{
+  let e=create(4);
+  for(const m of matches(e.book).filter(m=>m.stage==='Grupos'))e=play(e,m);
+  const [a,b]=matches(e.book).slice(-3);
+  e=play(e,a,[['',''],['','']],'A');
+  e=play(e,b,[['',''],['','']],'B');
+  const final=matches(e.book).at(-1);
+  assert.deepEqual([final.home,final.away],[a.away,b.home]);
+  e=play(e,final,[['',''],['','']],'A');
+  assert.equal(champion(e.book),b.home);
+});

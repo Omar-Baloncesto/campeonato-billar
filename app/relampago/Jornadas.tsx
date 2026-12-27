@@ -15,7 +15,7 @@ function info(c:Lightning,m:Match){
   const number=Number(m.label.split(' · ')[1]);
   return {color:m.label,table:Math.min(c.tables,number),name:semi?'Semifinales'+(c.tables===1?' · '+number:''):phaseOf(m.label)};
 }
-type Props={book:Book;games:Match[];config:Lightning;editRound?:(round:number)=>void;open?:(m:Match,label:string)=>void};
+type Props={book:Book;games:Match[];config:Lightning;editRound?:(round:number)=>void;open?:(m:Match,label:string,quick?:boolean)=>void};
 export default function Jornadas({book,games,config,open,editRound}:Props){
   const [view,filter]=useState('actual');
   const numbers=pairNumbers(config);
@@ -65,7 +65,10 @@ export default function Jornadas({book,games,config,open,editRound}:Props){
                 <b className={m.absent?'org-outcome':''}>{m.absent?m.absent.includes(i?'B':'A')?'Ausente':'Gana':m.scores[i]||'–'}</b>
               </div>)}
             </div>
-            {open&&!m.blocked&&!m.automatic&&<button onClick={()=>open(m,label)}>{m.done?'Editar':'Registrar'}</button>}
+            {open&&!m.blocked&&!m.automatic&&<div className="rl-mark-actions">
+              <button type="button" onClick={()=>open(m,label)}>{m.done?'Editar':'Registrar'}</button>
+              {!m.done&&<button type="button" onClick={()=>open(m,label,true)}>W.O.</button>}
+            </div>}
           </article>;
         })}
       </div>;
